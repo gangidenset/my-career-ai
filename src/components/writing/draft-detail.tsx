@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { BadgeCheck, Bot, Check, Copy, LoaderCircle, Pencil, Sparkles, UserRound } from "lucide-react";
+import { BadgeCheck, Bot, LoaderCircle, Pencil, Sparkles, UserRound } from "lucide-react";
 import { deleteDraft, getImprovePrompt, saveDraftVersion, saveImproveAnswer, setFinalVersion } from "@/app/(app)/profile/writing/actions";
 import { ExternalAiDialog } from "@/components/ai/external-ai-steps";
 import { ConfirmDelete } from "@/components/profile/confirm-delete";
@@ -22,31 +22,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { ActionResult } from "@/lib/action-result";
+import { CopyButton } from "@/components/common/copy-button";
 import type { DraftDetail, DraftVersion } from "@/lib/data/writing";
 import { formatDateTime } from "@/lib/format";
 import { WRITING_LIMITS } from "@/lib/validation/writing";
 
-function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(text);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 2000);
-        } catch {
-          setCopied(false);
-        }
-      }}
-    >
-      {copied ? <Check /> : <Copy />} {copied ? "コピーしました" : "コピー"}
-    </Button>
-  );
-}
 
 /** 最終確定（本人の承認）。確定はこの画面での本人の操作でのみ行う */
 function FinalizeButton({ version, isFinal }: { version: DraftVersion; isFinal: boolean }) {

@@ -108,19 +108,30 @@ export type InterviewSchedule = {
   locationOrUrl: string | null;
 };
 
+/** タスク（Phase 6）。priority は 1=高・2=中・3=低 */
 export type Task = {
   id: string;
   title: string;
-  dueDate: string | null;
+  description: string | null;
+  dueDate: string | null; // YYYY-MM-DD
+  priority: 1 | 2 | 3 | null;
   done: boolean;
+  completedAt: string | null;
+  source: "user" | "ai";
+  applicationId: string | null;
   relatedCompany: string | null;
 };
+
+export type ActivityType = "application" | "interview" | "document" | "ai" | "profile" | "task";
 
 export type ActivityLog = {
   id: string;
   summary: string;
   createdAt: string;
-  type: "application" | "interview" | "document" | "ai" | "profile";
+  type: ActivityType;
+  /** 応募先に関する操作なら会社名とリンク */
+  companyName: string | null;
+  href: string | null;
 };
 
 export type AiSuggestion = {
@@ -128,6 +139,9 @@ export type AiSuggestion = {
   priority: "high" | "medium" | "low";
   title: string;
   reason: string;
+  dueDate: string | null; // YYYY-MM-DD
+  relatedCompany: string | null;
+  applicationId: string | null;
 };
 
 /** AI転職エージェント（Phase 3） */

@@ -8,7 +8,17 @@ import { logActivity } from "@/lib/data/activity";
 import { getConversation, listCareerAnalyses, listConversations } from "@/lib/data/agent";
 import { listApplications } from "@/lib/data/jobs";
 import { getProfileBundle } from "@/lib/data/profile";
+import { tokyoDate } from "@/lib/activity/dates";
+import { formatTasksContext } from "@/lib/activity/prompts";
+import { listTasks } from "@/lib/data/activity-overview";
 import { formatApplicationsContext, formatInterviewNotes } from "@/lib/jobs/prompts";
+import type { Task } from "@/types/domain";
+
+/** AIチャットに渡す未完了タスク（最大30件） */
+function tasksSection(tasks: Task[]): string {
+  const body = formatTasksContext(tasks, tokyoDate(new Date()));
+  return body ? `## 未完了のタスク\n${body}` : "";
+}
 import type { Conversation } from "@/types/domain";
 
 /**
@@ -109,6 +119,7 @@ export async function buildChatInputs(
       .limit(5),
   ]);
   const companyOf = new Map(applications.map((a) => [a.id, a.company.name]));
+  const tasks = await listTasks(supabase, applications).catch(() => []);
   const notes = (interviewNotes.data ?? []).map((n) => ({
     companyName: (n.application_id && companyOf.get(n.application_id)) || "応募先",
     title: n.title ?? "面接対策",
@@ -130,7 +141,7 @@ export async function buildChatInputs(
       : null,
     pastConversations,
     currentSummary: truncated ? (conversation?.summary ?? null) : null,
-    jobs: [formatApplicationsContext(applications), formatInterviewNotes(notes)].filter(Boolean).join("\n\n"),
+    jobs: [formatApplicationsContext(applications), formatInterviewNotes(notes), tasksSection(tasks)].filter(Boolean).join("\n\n"),
   });
   return { context, history: buildMessageHistory(allMessages, HISTORY_WINDOW) };
 }

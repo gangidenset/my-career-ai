@@ -22,7 +22,7 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/",
     label: "ホーム",
     shortLabel: "ホーム",
-    description: "転職活動の状況",
+    description: "状況・タスク・予定",
     icon: House,
   },
   {
@@ -50,6 +50,7 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 export function isNavActive(pathname: string, href: string): boolean {
-  if (href === "/") return pathname === "/";
+  // 活動管理（タスク・スケジュール・活動レポート）はホームの一部として扱う
+  if (href === "/") return pathname === "/" || pathname === "/activity" || pathname.startsWith("/activity/");
   return pathname === href || pathname.startsWith(`${href}/`);
 }

@@ -7,6 +7,9 @@ const PAGES = [
   { path: "/jobs/new", heading: "求人を登録" },
   { path: "/jobs/search", heading: "AI求人検索" },
   { path: "/profile", heading: "プロフィール・書類管理" },
+  { path: "/activity/tasks", heading: "タスク" },
+  { path: "/activity/schedule", heading: "スケジュール" },
+  { path: "/activity/report", heading: "活動レポート" },
 ];
 
 test.describe("基本画面", () => {
@@ -24,10 +27,50 @@ test.describe("基本画面", () => {
   }
 
   test("サンプルデータであることが明示される", async ({ page }) => {
-    for (const path of ["/", "/jobs", "/jobs/app-1", "/profile"]) {
+    for (const path of ["/", "/jobs", "/jobs/app-1", "/profile", "/activity/tasks", "/activity/schedule", "/activity/report"]) {
       await page.goto(path);
       await expect(page.getByTestId("sample-data-notice").first()).toBeVisible();
     }
+  });
+});
+
+test.describe("活動管理（デモモード）", () => {
+  test("ホーム：サンプルの提案・タスク・予定・活動履歴。書き込み操作は無効", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("suggestion-list").getByText("二次面接に向けて模擬面接を行いましょう")).toBeVisible();
+    await expect(page.getByRole("button", { name: "提案を更新" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "タスクに追加" })).toHaveCount(0);
+    await expect(page.getByText("今日のタスク", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("task-list").getByText("データエンジニア求人の志望動機を仕上げる")).toBeVisible();
+    await expect(page.getByRole("button", { name: "タスクを追加" })).toBeDisabled();
+    await expect(page.getByTestId("schedule-list").getByRole("link", { name: /面接： 二次面接/ })).toBeVisible();
+    await expect(page.getByTestId("activity-feed").getByRole("link", { name: "スカイライン・ヘルスケア（架空）" })).toBeVisible();
+  });
+
+  test("タスク・スケジュール・レポートの切り替え。ホームのナビが選択状態", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("link", { name: "すべて" }).click();
+    await expect(page).toHaveURL(/\/activity\/tasks$/);
+    await expect(page.getByText("未完了のタスク（2件）")).toBeVisible();
+    const nav = page.getByRole("navigation", { name: "メインナビゲーション" }).locator("visible=true");
+    await expect(nav.getByRole("link", { name: /ホーム/ })).toHaveAttribute("aria-current", "page");
+
+    const tabs = page.getByRole("navigation", { name: "活動管理" });
+    await tabs.getByRole("link", { name: "スケジュール" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "スケジュール" })).toBeVisible();
+    await expect(page.getByTestId("schedule-list").first().getByRole("link", { name: /内定の回答期限/ })).toBeVisible();
+
+    await tabs.getByRole("link", { name: "活動レポート" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "活動レポート" })).toBeVisible();
+    await expect(page.getByTestId("report-totals").getByText("面接対策・記録")).toBeVisible();
+    await page.getByRole("link", { name: "1か月" }).click();
+    await expect(page).toHaveURL(/period=30/);
+    await expect(page.getByRole("link", { name: "1か月" })).toHaveAttribute("aria-current", "page");
+  });
+
+  test("/activity はタスクへ移動", async ({ page }) => {
+    await page.goto("/activity");
+    await expect(page).toHaveURL(/\/activity\/tasks$/);
   });
 });
 

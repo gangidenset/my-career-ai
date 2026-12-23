@@ -75,6 +75,7 @@ beforeAll(async () => {
   await db.exec(readFileSync("supabase/migrations/20261223000300_agent_memory.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20261223000400_jobs.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20261223000500_writing_interviews.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20261223000600_activity.sql", "utf8"));
   await db.exec(GRANTS);
   await db.exec(`insert into auth.users (id) values ('${USER_A}'), ('${USER_B}');`);
 });
@@ -321,5 +322,18 @@ describe("Phase 5：書類・面接対策", () => {
     await expect(
       asUser(USER_A, () => db.exec(`insert into public.interviews (application_id, stage, questions) values ('${app.rows[0].id}', 'first', '{"a":1}');`)),
     ).rejects.toThrow(/interviews_questions_array/);
+  });
+});
+
+describe("Phase 6：活動管理", () => {
+  it("タスク：本人のみ参照でき、空のタスク・長すぎるメモは保存できない", async () => {
+    await asUser(USER_A, () => db.exec(`insert into public.tasks (title, due_date, priority) values ('志望動機を仕上げる', '2026-12-25', 1);`));
+    const seenByB = await asUser(USER_B, () => db.query(`select * from public.tasks`));
+    expect(seenByB.rows).toHaveLength(0);
+    await expect(asUser(USER_A, () => db.exec(`insert into public.tasks (title) values ('   ');`))).rejects.toThrow(/tasks_title_length/);
+    await expect(
+      asUser(USER_A, () => db.exec(`insert into public.tasks (title, description) values ('a', repeat('x', 2001));`)),
+    ).rejects.toThrow(/tasks_description_length/);
+    await expect(asUser(USER_A, () => db.exec(`insert into public.tasks (title, priority) values ('a', 4);`))).rejects.toThrow();
   });
 });

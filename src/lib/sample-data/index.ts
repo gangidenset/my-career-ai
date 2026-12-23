@@ -301,26 +301,44 @@ export const SAMPLE_APPLICATIONS: Application[] = [
   },
 ];
 
+/** サンプルデータの基準日（デモモードのホーム・活動管理で「今日」として扱う） */
+export const SAMPLE_TODAY = "2026-12-23";
+
 export const SAMPLE_TASKS: Task[] = [
   {
     id: "task-1",
     title: "二次面接の想定質問を確認する",
+    description: null,
     dueDate: "2026-12-25",
+    priority: 1,
     done: false,
+    completedAt: null,
+    source: "ai",
+    applicationId: "app-1",
     relatedCompany: "ブルーウェーブ・テクノロジーズ（架空）",
   },
   {
     id: "task-2",
     title: "データエンジニア求人の志望動機を仕上げる",
-    dueDate: "2026-12-24",
+    description: "応募前に第2版を見直して確定する",
+    dueDate: "2026-12-23",
+    priority: 2,
     done: false,
+    completedAt: null,
+    source: "user",
+    applicationId: "app-4",
     relatedCompany: "株式会社ミナトデータ（架空）",
   },
   {
     id: "task-3",
     title: "職務経歴書の最新版をアップロードする",
+    description: null,
     dueDate: null,
+    priority: 3,
     done: true,
+    completedAt: "2026-12-22T20:00:00+09:00",
+    source: "user",
+    applicationId: null,
     relatedCompany: null,
   },
 ];
@@ -331,18 +349,27 @@ export const SAMPLE_AI_SUGGESTIONS: AiSuggestion[] = [
     priority: "high",
     title: "二次面接に向けて模擬面接を行いましょう",
     reason: "面接まで3日です。一次面接で多かった設計の質問を重点的に練習できます。",
+    dueDate: "2026-12-25",
+    relatedCompany: "ブルーウェーブ・テクノロジーズ（架空）",
+    applicationId: "app-1",
   },
   {
     id: "sug-2",
     priority: "medium",
     title: "内定条件を他社と比較しましょう",
     reason: "回答期限は1月8日です。選考中の企業の想定年収と比較して判断材料を整理できます。",
+    dueDate: "2027-01-05",
+    relatedCompany: "スカイライン・ヘルスケア（架空）",
+    applicationId: "app-3",
   },
   {
     id: "sug-3",
     priority: "low",
     title: "気になる求人の企業研究を進めましょう",
     reason: "応募前の企業が1社あります。経歴との適合度を確認してから応募を判断できます。",
+    dueDate: null,
+    relatedCompany: null,
+    applicationId: null,
   },
 ];
 
@@ -350,27 +377,50 @@ export const SAMPLE_ACTIVITY_LOGS: ActivityLog[] = [
   {
     id: "log-1",
     type: "interview",
-    summary: "ブルーウェーブ・テクノロジーズ（架空）の一次面接を通過",
+    summary: "一次面接の結果を記録（通過）",
     createdAt: "2026-12-22T18:00:00+09:00",
+    companyName: "ブルーウェーブ・テクノロジーズ（架空）",
+    href: "/jobs/app-1",
   },
   {
     id: "log-2",
     type: "application",
-    summary: "スカイライン・ヘルスケア（架空）から内定の連絡",
+    summary: "選考ステータス：最終面接 → 内定",
     createdAt: "2026-12-21T12:00:00+09:00",
+    companyName: "スカイライン・ヘルスケア（架空）",
+    href: "/jobs/app-3",
   },
   {
     id: "log-3",
     type: "application",
-    summary: "ネイビーポート株式会社（架空）に応募",
+    summary: "選考ステータス：応募準備中 → 書類選考中",
     createdAt: "2026-12-20T09:30:00+09:00",
+    companyName: "ネイビーポート株式会社（架空）",
+    href: "/jobs/app-2",
   },
   {
     id: "log-4",
     type: "document",
     summary: "職務経歴書（2026年12月版）をアップロード",
     createdAt: "2026-12-18T10:00:00+09:00",
+    companyName: null,
+    href: null,
   },
+];
+
+/** 活動レポート用のサンプル操作記録（action は activity_logs.action と同じ形式） */
+export const SAMPLE_REPORT_LOGS: { action: string; createdAt: string; metadata: Record<string, string> | null }[] = [
+  { action: "interview.recorded", createdAt: "2026-12-22T18:00:00+09:00", metadata: null },
+  { action: "interview.reflected", createdAt: "2026-12-22T18:30:00+09:00", metadata: null },
+  { action: "application.status_changed", createdAt: "2026-12-21T12:00:00+09:00", metadata: { from: "interview_final", to: "offered" } },
+  { action: "application.status_changed", createdAt: "2026-12-20T09:30:00+09:00", metadata: { from: "preparing", to: "screening" } },
+  { action: "draft.created", createdAt: "2026-12-19T21:00:00+09:00", metadata: null },
+  { action: "draft.improved", createdAt: "2026-12-19T21:30:00+09:00", metadata: null },
+  { action: "interview.questions_generated", createdAt: "2026-12-19T22:00:00+09:00", metadata: null },
+  { action: "interview.mock_evaluated", createdAt: "2026-12-19T22:30:00+09:00", metadata: null },
+  { action: "document.uploaded", createdAt: "2026-12-18T10:00:00+09:00", metadata: null },
+  { action: "application.created", createdAt: "2026-12-17T08:00:00+09:00", metadata: null },
+  { action: "agent.conversation_started", createdAt: "2026-12-17T08:30:00+09:00", metadata: null },
 ];
 
 export function getSampleApplication(id: string): Application | undefined {

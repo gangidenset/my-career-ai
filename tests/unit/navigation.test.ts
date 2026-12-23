@@ -13,6 +13,9 @@ describe("ナビゲーション", () => {
     expect(isNavActive("/jobs", "/")).toBe(false);
     expect(isNavActive("/jobs/app-1", "/jobs")).toBe(true);
     expect(isNavActive("/jobsearch", "/jobs")).toBe(false);
+    // 活動管理はホームに含める
+    expect(isNavActive("/activity/tasks", "/")).toBe(true);
+    expect(isNavActive("/activityx", "/")).toBe(false);
   });
 });
 

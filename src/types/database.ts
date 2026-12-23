@@ -214,6 +214,20 @@ export type InterviewRow = {
   updated_at: string;
 };
 
+export type TaskRow = {
+  id: string;
+  user_id: string;
+  application_id: string | null;
+  title: string;
+  description: string | null;
+  due_date: string | null;
+  priority: 1 | 2 | 3 | null;
+  source: "user" | "ai";
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 export type DocType = "resume" | "cv" | "self_pr" | "motivation" | "interview_answer" | "other";
 
 export type DocumentVersionRow = {
@@ -244,6 +258,7 @@ export type Database = {
         "kind" | "title" | "storage_path" | "file_name" | "mime_type" | "size_bytes"
       >;
       activity_logs: Table<ActivityLogRow, "action">;
+      tasks: Table<TaskRow, "title">;
       ai_conversations: Table<AiConversationRow, never>;
       ai_messages: Table<AiMessageRow, "conversation_id" | "role" | "content">;
       ai_analysis: Table<AiAnalysisRow, "analysis_type">;
