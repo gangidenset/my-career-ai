@@ -1,6 +1,10 @@
 import type { ReactNode } from "react";
 import { Label } from "@/components/ui/label";
 
+/** 入力欄にエラーを関連付ける属性 */
+export const errorProps = (id: string, error?: string) =>
+  error ? { "aria-invalid": true, "aria-describedby": `${id}-error` } : {};
+
 /** ラベル・補足・エラー表示つきの入力欄 */
 export function FormField({
   id,

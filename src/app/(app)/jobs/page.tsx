@@ -1,12 +1,13 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { CalendarClock, ChevronRight, Link2, MapPin, Plus, Search, Wallet } from "lucide-react";
-import { ComingSoonButton } from "@/components/common/coming-soon";
+import { CalendarClock, ChevronRight, MapPin, Plus, Search, Wallet } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { SampleDataNotice } from "@/components/common/sample-data-notice";
 import { MatchScore } from "@/components/jobs/match-score";
 import { StatusBadge } from "@/components/jobs/status-badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { getAuthContext } from "@/lib/auth";
 import {
   getStatusMeta,
   isStatusStage,
@@ -14,27 +15,31 @@ import {
   type StatusStage,
 } from "@/lib/constants/application-status";
 import { formatDateTime, formatSalaryRange } from "@/lib/format";
+import { listApplications } from "@/lib/data/jobs";
 import { SAMPLE_APPLICATIONS } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "求人・企業管理" };
 
 export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
+  const ctx = await getAuthContext();
+  const editable = ctx.mode === "authenticated";
   const { stage: rawStage } = await searchParams;
   const stage: StatusStage | null = isStatusStage(rawStage) ? rawStage : null;
 
-  const applications = stage
-    ? SAMPLE_APPLICATIONS.filter((a) => getStatusMeta(a.status).stage === stage)
-    : SAMPLE_APPLICATIONS;
+  // ログイン時は実データ、デモモードはサンプル
+  const all = editable ? await listApplications(ctx.supabase) : SAMPLE_APPLICATIONS;
+  const applications = stage ? all.filter((a) => getStatusMeta(a.status).stage === stage) : all;
 
   const filters = [
-    { value: null, label: "すべて", count: SAMPLE_APPLICATIONS.length },
+    { value: null, label: "すべて", count: all.length },
     ...STATUS_STAGES.map((s) => ({
       value: s.value,
       label: s.label,
-      count: SAMPLE_APPLICATIONS.filter((a) => getStatusMeta(a.status).stage === s.value).length,
+      count: all.filter((a) => getStatusMeta(a.status).stage === s.value).length,
     })),
   ];
+  const demoTitle = "デモモードでは登録できません";
 
   return (
     <div className="space-y-6">
@@ -42,17 +47,29 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
         title="求人・企業管理"
         description="求人情報と選考状況を一元管理します"
         actions={
-          <>
-            <ComingSoonButton phase={4} variant="default">
-              <Plus /> 企業を登録
-            </ComingSoonButton>
-            <ComingSoonButton phase={4}>
-              <Link2 /> URLから登録
-            </ComingSoonButton>
-            <ComingSoonButton phase={4}>
-              <Search /> AI求人検索
-            </ComingSoonButton>
-          </>
+          editable ? (
+            <>
+              <Button asChild>
+                <Link href="/jobs/new">
+                  <Plus /> 求人を登録
+                </Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link href="/jobs/search">
+                  <Search /> AI求人検索
+                </Link>
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button disabled title={demoTitle}>
+                <Plus /> 求人を登録
+              </Button>
+              <Button variant="outline" disabled title={demoTitle}>
+                <Search /> AI求人検索
+              </Button>
+            </>
+          )
         }
       />
 
@@ -81,13 +98,13 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
             })}
           </ul>
         </nav>
-        <SampleDataNotice />
+        {editable ? null : <SampleDataNotice />}
       </div>
 
       {applications.length === 0 ? (
         <Card>
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
-            該当する企業はありません
+            {all.length === 0 ? "まだ応募先はありません。「求人を登録」または「AI求人検索」から追加してください" : "該当する企業はありません"}
           </CardContent>
         </Card>
       ) : (
@@ -99,20 +116,20 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
                   <CardContent className="flex h-full flex-col gap-3 px-5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="truncate text-xs text-muted-foreground">{app.company.industry}</p>
+                        <p className="truncate text-xs text-muted-foreground">{app.company.industry ?? "業界未登録"}</p>
                         <h2 className="mt-0.5 font-semibold text-navy">{app.company.name}</h2>
-                        <p className="mt-0.5 text-sm">{app.posting.title}</p>
+                        <p className="mt-0.5 text-sm">{app.posting?.title ?? "求人未登録"}</p>
                       </div>
                       <StatusBadge status={app.status} />
                     </div>
                     <ul className="space-y-1 text-sm text-muted-foreground">
                       <li className="flex items-center gap-2">
                         <MapPin className="size-3.5 shrink-0" aria-hidden />
-                        <span className="truncate">{app.posting.location}</span>
+                        <span className="truncate">{app.posting?.location ?? "勤務地未登録"}</span>
                       </li>
                       <li className="flex items-center gap-2">
                         <Wallet className="size-3.5 shrink-0" aria-hidden />
-                        {formatSalaryRange(app.posting.salaryMin, app.posting.salaryMax)}
+                        {formatSalaryRange(app.posting?.salaryMin ?? null, app.posting?.salaryMax ?? null)}
                       </li>
                     </ul>
                     <div className="mt-auto flex items-center justify-between gap-2 border-t pt-3">

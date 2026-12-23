@@ -73,6 +73,7 @@ beforeAll(async () => {
   await db.exec(readFileSync("supabase/migrations/20261223000100_storage.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20261223000200_document_parsing.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20261223000300_agent_memory.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20261223000400_jobs.sql", "utf8"));
   await db.exec(GRANTS);
   await db.exec(`insert into auth.users (id) values ('${USER_A}'), ('${USER_B}');`);
 });
@@ -235,5 +236,43 @@ describe("AI転職エージェント（Phase 3）", () => {
       const { rows } = await db.query(`select * from public.ai_messages`);
       expect(rows).toEqual([]);
     });
+  });
+});
+
+describe("Phase 4：求人・企業管理", () => {
+  it("他人の企業・求人・応募は参照できない（外部キーの所有者チェック）", async () => {
+    const { rows } = await asUser(USER_B, () =>
+      db.query<{ id: string }>(`insert into public.companies (name) values ('B社（所有者チェック）') returning id`),
+    );
+    const bCompany = rows[0].id;
+    await expect(
+      asUser(USER_A, () => db.exec(`insert into public.applications (company_id) values ('${bCompany}');`)),
+    ).rejects.toThrow(/does not belong to the user/);
+    await expect(
+      asUser(USER_A, () => db.exec(`insert into public.job_postings (company_id, title) values ('${bCompany}', '求人');`)),
+    ).rejects.toThrow(/does not belong to the user/);
+
+    // 自分の企業なら登録でき、後から他人の企業に付け替えることもできない
+    const own = await asUser(USER_A, () =>
+      db.query<{ id: string }>(
+        `with c as (insert into public.companies (name) values ('A社（所有者チェック）') returning id)
+         insert into public.applications (company_id) select id from c returning id`,
+      ),
+    );
+    await expect(
+      asUser(USER_A, () => db.exec(`update public.applications set company_id = '${bCompany}' where id = '${own.rows[0].id}';`)),
+    ).rejects.toThrow(/does not belong to the user/);
+  });
+
+  it("URL は http(s) のみ・年収は下限 <= 上限", async () => {
+    await expect(
+      asUser(USER_A, () => db.exec(`insert into public.companies (name, website_url) values ('X', 'javascript:alert(1)');`)),
+    ).rejects.toThrow(/companies_website_url_scheme/);
+    await expect(
+      asUser(USER_A, () => db.exec(`insert into public.job_postings (title, url) values ('X', 'data:text/html,x');`)),
+    ).rejects.toThrow(/job_postings_url_scheme/);
+    await expect(
+      asUser(USER_A, () => db.exec(`insert into public.job_postings (title, salary_min, salary_max) values ('X', 800, 600);`)),
+    ).rejects.toThrow(/job_postings_salary_range/);
   });
 });

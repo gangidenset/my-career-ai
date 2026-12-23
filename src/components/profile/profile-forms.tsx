@@ -12,15 +12,13 @@ import {
 } from "@/app/(app)/profile/actions";
 import { ActionDialog } from "@/components/profile/action-dialog";
 import { ConfirmDelete } from "@/components/profile/confirm-delete";
-import { FormField } from "@/components/profile/form-field";
+import { errorProps, FormField } from "@/components/profile/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import type { CareerHistory, Profile, Skill } from "@/types/domain";
 
-const errorProps = (id: string, error?: string) =>
-  error ? { "aria-invalid": true, "aria-describedby": `${id}-error` } : {};
 
 // DialogTrigger（asChild）が渡す onClick・ref などをボタンまで届けるため、props をそのまま渡す
 function EditButton({ label = "編集", ...props }: { label?: string } & React.ComponentProps<typeof Button>) {

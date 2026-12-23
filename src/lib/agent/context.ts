@@ -118,13 +118,17 @@ export function buildAgentContext({
   analysis,
   pastConversations,
   currentSummary,
+  jobs = "",
 }: {
   bundle: Pick<ProfileBundle, "profile" | "careers" | "skills">;
   analysis: AnalysisForContext | null;
   pastConversations: PastConversation[];
   currentSummary: string | null;
+  /** 登録している応募先の要点（formatApplicationsContext の結果） */
+  jobs?: string;
 }): string {
   const sections = [`<profile>\n${formatProfileContext(bundle)}\n</profile>`];
+  if (jobs) sections.push(`<jobs>\n${jobs}\n</jobs>`);
   const memory = [
     analysis ? formatAnalysisContext(analysis) : "",
     formatPastConversations(pastConversations),

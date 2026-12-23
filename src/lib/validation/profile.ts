@@ -14,19 +14,19 @@ export const LIMITS = {
 } as const;
 
 // 空文字・未送信（フォームに存在しない項目）は null として扱う
-const emptyToNull = (value: unknown) =>
+export const emptyToNull = (value: unknown) =>
   value === undefined || (typeof value === "string" && value.trim() === "") ? null : value;
 
-const trimmed = (max: number) =>
+export const trimmed = (max: number) =>
   z
     .string()
     .trim()
     .max(max, { message: `${max}文字以内で入力してください` });
 
-const optionalText = (max: number) =>
+export const optionalText = (max: number) =>
   z.preprocess(emptyToNull, trimmed(max).nullable());
 
-const optionalInt = (min: number, max: number, label: string) =>
+export const optionalInt = (min: number, max: number, label: string) =>
   z.preprocess(
     emptyToNull,
     z.coerce
@@ -53,18 +53,14 @@ export function splitList(raw: unknown): string[] {
   return items;
 }
 
-const listField = (label: string) =>
+export const listField = (label: string, maxItems: number = LIMITS.listItems, maxLength: number = LIMITS.listItemLength) =>
   z.preprocess(
     splitList,
     z
       .array(
-        z
-          .string()
-          .max(LIMITS.listItemLength, {
-            message: `${label}の各項目は${LIMITS.listItemLength}文字以内にしてください`,
-          }),
+        z.string().max(maxLength, { message: `${label}の各項目は${maxLength}文字以内にしてください` }),
       )
-      .max(LIMITS.listItems, { message: `${label}は${LIMITS.listItems}件以内にしてください` }),
+      .max(maxItems, { message: `${label}は${maxItems}件以内にしてください` }),
   );
 
 /** YYYY-MM（input type="month"） */

@@ -6,7 +6,9 @@ import { selectRelevant } from "@/lib/agent/relevance";
 import type { AppSupabaseClient } from "@/lib/auth";
 import { logActivity } from "@/lib/data/activity";
 import { getConversation, listCareerAnalyses, listConversations } from "@/lib/data/agent";
+import { listApplications } from "@/lib/data/jobs";
 import { getProfileBundle } from "@/lib/data/profile";
+import { formatApplicationsContext } from "@/lib/jobs/prompts";
 import type { Conversation } from "@/types/domain";
 
 /**
@@ -85,7 +87,7 @@ export async function createConversation(
 
 /**
  * AIに渡す情報（必要なものだけ）を組み立てる。
- * プロフィール・前回の分析と本人のコメント・関連する過去の相談の要約・この会話の直近メッセージ。
+ * プロフィール・応募先の一覧・前回の分析と本人のコメント・関連する過去の相談の要約・この会話の直近メッセージ。
  * history には今回の相談（message）も末尾に含まれる。
  */
 export async function buildChatInputs(
@@ -93,10 +95,11 @@ export async function buildChatInputs(
   conversation: Conversation | null,
   message: string,
 ): Promise<{ context: string; history: HistoryMessage[] }> {
-  const [bundle, analyses, conversations] = await Promise.all([
+  const [bundle, analyses, conversations, applications] = await Promise.all([
     getProfileBundle(supabase),
     listCareerAnalyses(supabase, 1),
     listConversations(supabase, 50),
+    listApplications(supabase),
   ]);
   const candidates: (PastConversation & { text: string })[] = conversations
     .filter((c) => c.id !== conversation?.id && c.summary)
@@ -113,6 +116,7 @@ export async function buildChatInputs(
       : null,
     pastConversations,
     currentSummary: truncated ? (conversation?.summary ?? null) : null,
+    jobs: formatApplicationsContext(applications),
   });
   return { context, history: buildMessageHistory(allMessages, HISTORY_WINDOW) };
 }

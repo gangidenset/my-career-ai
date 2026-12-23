@@ -63,35 +63,49 @@ export type ProfileBundle = {
 export type Company = {
   id: string;
   name: string;
-  industry: string;
-  overview: string;
+  industry: string | null;
+  overview: string | null;
   website: string | null;
 };
 
 export type JobPosting = {
   id: string;
-  companyId: string;
+  companyId: string | null;
   title: string;
-  location: string;
+  location: string | null;
   salaryMin: number | null; // 万円
   salaryMax: number | null; // 万円
-  employmentType: string;
-  remotePolicy: string;
+  employmentType: string | null;
+  remotePolicy: string | null;
   url: string | null;
-  source: string;
+  source: string | null;
   requiredSkills: string[];
   preferredSkills: string[];
+  description: string | null;
+  fetchedAt: string | null; // 情報取得日時
 };
 
+/** 応募先（企業 + 求人 + 選考状況） */
 export type Application = {
   id: string;
   company: Company;
-  posting: JobPosting;
+  posting: JobPosting | null;
   status: ApplicationStatus;
-  matchScore: number | null; // 0-100（Phase 4でAIが算出）
+  priority: number | null; // 1-5（本人が設定）
+  matchScore: number | null; // 0-100（AIの求人分析で算出）
+  appliedAt: string | null;
+  responseDeadline: string | null;
   nextEvent: { label: string; date: string } | null;
   memo: string;
   updatedAt: string;
+};
+
+export type InterviewSchedule = {
+  id: string;
+  stage: "casual" | "first" | "second" | "final" | "other";
+  scheduledAt: string | null;
+  format: "online" | "onsite" | "phone" | null;
+  locationOrUrl: string | null;
 };
 
 export type Task = {

@@ -1,7 +1,9 @@
+import type { ApplicationStatus } from "@/lib/constants/application-status";
+
 /**
  * Supabase のテーブル型（supabase/migrations と対応）。
  * Supabaseプロジェクト接続後は `supabase gen types typescript` の生成結果に置き換え可能。
- * 現在は Phase 2 で使用するテーブルのみ定義している。
+ * 現在はアプリで使用するテーブルのみ定義している。
  */
 
 export type Json =
@@ -141,6 +143,77 @@ export type AiAnalysisRow = {
   updated_at: string;
 };
 
+/** Phase 4：求人・企業管理 */
+export type CompanyRow = {
+  id: string;
+  user_id: string;
+  name: string;
+  website_url: string | null;
+  industry: string | null;
+  headquarters: string | null;
+  employee_count: string | null;
+  overview: string | null;
+  culture: string | null;
+  source_urls: string[];
+  created_at: string;
+  updated_at: string;
+};
+
+export type JobPostingRow = {
+  id: string;
+  user_id: string;
+  company_id: string | null;
+  title: string;
+  url: string | null;
+  source: string | null;
+  location: string | null;
+  employment_type: string | null;
+  remote_policy: string | null;
+  salary_min: number | null;
+  salary_max: number | null;
+  description: string | null;
+  required_skills: string[];
+  preferred_skills: string[];
+  fetched_at: string | null;
+  raw_data: Json | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ApplicationRow = {
+  id: string;
+  user_id: string;
+  company_id: string;
+  job_posting_id: string | null;
+  status: ApplicationStatus;
+  priority: number | null;
+  match_score: number | null;
+  applied_at: string | null;
+  response_deadline: string | null;
+  memo: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type InterviewStage = "casual" | "first" | "second" | "final" | "other";
+export type InterviewFormat = "online" | "onsite" | "phone";
+
+export type InterviewRow = {
+  id: string;
+  user_id: string;
+  application_id: string;
+  stage: InterviewStage;
+  scheduled_at: string | null;
+  format: InterviewFormat | null;
+  location_or_url: string | null;
+  questions: Json;
+  answers: Json;
+  reflection: string | null;
+  result: "pending" | "passed" | "failed" | null;
+  created_at: string;
+  updated_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -155,10 +228,14 @@ export type Database = {
       ai_conversations: Table<AiConversationRow, never>;
       ai_messages: Table<AiMessageRow, "conversation_id" | "role" | "content">;
       ai_analysis: Table<AiAnalysisRow, "analysis_type">;
+      companies: Table<CompanyRow, "name">;
+      job_postings: Table<JobPostingRow, "title">;
+      applications: Table<ApplicationRow, "company_id">;
+      interviews: Table<InterviewRow, "application_id" | "stage">;
     };
     Views: { [_ in never]: never };
     Functions: { [_ in never]: never };
-    Enums: { ai_mode: AiMode };
+    Enums: { ai_mode: AiMode; application_status: ApplicationStatus };
     CompositeTypes: { [_ in never]: never };
   };
 };

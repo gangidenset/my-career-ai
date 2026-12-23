@@ -4,6 +4,8 @@ const PAGES = [
   { path: "/", heading: "ホーム" },
   { path: "/agent", heading: "AI転職エージェント" },
   { path: "/jobs", heading: "求人・企業管理" },
+  { path: "/jobs/new", heading: "求人を登録" },
+  { path: "/jobs/search", heading: "AI求人検索" },
   { path: "/profile", heading: "プロフィール・書類管理" },
 ];
 
@@ -76,6 +78,24 @@ test.describe("求人・企業管理", () => {
     await expect(page).toHaveURL(/\/jobs\/app-1$/);
     await page.getByRole("tab", { name: "メモ" }).click();
     await expect(page.getByText("一次面接では設計方針")).toBeVisible();
+  });
+
+  test("デモモードでは登録・検索・AI分析のボタンが無効", async ({ page }) => {
+    await page.goto("/jobs");
+    await expect(page.getByRole("button", { name: "求人を登録" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "AI求人検索" })).toBeDisabled();
+
+    await page.goto("/jobs/app-1");
+    await page.getByRole("tab", { name: "AI分析" }).click();
+    await expect(page.getByRole("button", { name: "AIで求人を分析" })).toBeDisabled();
+    await page.getByRole("tab", { name: "企業研究" }).click();
+    await expect(page.getByRole("button", { name: "AIで企業研究" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "選考状況を保存" })).toHaveCount(0);
+
+    await page.goto("/jobs/new");
+    await expect(page.getByRole("button", { name: "ページを読み込む" })).toBeDisabled();
+    await page.goto("/jobs/search");
+    await expect(page.getByRole("button", { name: "検索用のプロンプトを作成" })).toBeDisabled();
   });
 
   test("存在しない企業は404", async ({ page }) => {
