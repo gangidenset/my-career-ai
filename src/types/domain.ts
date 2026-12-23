@@ -115,3 +115,26 @@ export type AiSuggestion = {
   title: string;
   reason: string;
 };
+
+/** AI転職エージェント（Phase 3） */
+export type AgentMode = "career" | "job" | "company" | "document" | "interview" | "consult";
+
+export type ConversationListItem = {
+  id: string;
+  mode: AgentMode;
+  title: string | null;
+  summary: string | null;
+  updatedAt: string;
+};
+
+export type ChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt: string;
+};
+
+export type Conversation = ConversationListItem & {
+  summarizedMessageCount: number;
+  messages: ChatMessage[];
+};

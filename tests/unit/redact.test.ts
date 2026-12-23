@@ -17,6 +17,9 @@ describe("redactContactInfo（AI送信前の連絡先の伏せ字化）", () => 
     expect(text).toContain("[郵便番号]");
     expect(text).toContain("[URL]");
     expect(text).toContain("山田 太郎");
+    // 電話番号は一部だけでなく全体が伏せられる
+    expect(text).toContain("携帯 [電話番号] / 自宅 [電話番号] / [電話番号]");
+    expect(text).toContain("[郵便番号] 東京都渋谷区");
     expect(redactedCount).toBe(6); // メール1・電話3・郵便番号1・URL1
   });
 

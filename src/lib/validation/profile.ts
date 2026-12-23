@@ -13,8 +13,9 @@ export const LIMITS = {
   listItemLength: 50,
 } as const;
 
+// 空文字・未送信（フォームに存在しない項目）は null として扱う
 const emptyToNull = (value: unknown) =>
-  typeof value === "string" && value.trim() === "" ? null : value;
+  value === undefined || (typeof value === "string" && value.trim() === "") ? null : value;
 
 const trimmed = (max: number) =>
   z

@@ -72,6 +72,7 @@ beforeAll(async () => {
   await db.exec(readFileSync("supabase/migrations/20261223000000_initial_schema.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20261223000100_storage.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20261223000200_document_parsing.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20261223000300_agent_memory.sql", "utf8"));
   await db.exec(GRANTS);
   await db.exec(`insert into auth.users (id) values ('${USER_A}'), ('${USER_B}');`);
 });
@@ -211,6 +212,28 @@ describe("書類解析（Phase 2）", () => {
            values ('cv', '重複', '${USER_A}/doc-1.pdf', 'cv.pdf', 'application/pdf', 100);`,
         ),
       ).rejects.toThrow(/duplicate key/);
+    });
+  });
+});
+
+describe("AI転職エージェント（Phase 3）", () => {
+  it("会話を削除するとメッセージも削除され、他人の会話は見えない", async () => {
+    await asUser(USER_A, async () => {
+      const { rows } = await db.query<{ id: string; summarized_message_count: number }>(
+        `insert into public.ai_conversations (mode, title) values ('career', 'テスト') returning id, summarized_message_count`,
+      );
+      expect(rows[0].summarized_message_count).toBe(0);
+      await db.exec(`insert into public.ai_messages (conversation_id, role, content) values ('${rows[0].id}', 'user', 'こんにちは');`);
+      await expect(
+        db.exec(`insert into public.ai_messages (conversation_id, role, content) values ('${rows[0].id}', 'system', 'x');`),
+      ).rejects.toThrow(/check/);
+    });
+    const seenByB = await asUser(USER_B, () => db.query(`select * from public.ai_messages`));
+    expect(seenByB.rows).toEqual([]);
+    await asUser(USER_A, async () => {
+      await db.exec(`delete from public.ai_conversations;`);
+      const { rows } = await db.query(`select * from public.ai_messages`);
+      expect(rows).toEqual([]);
     });
   });
 });

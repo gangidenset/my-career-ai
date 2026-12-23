@@ -86,13 +86,34 @@ test.describe("求人・企業管理", () => {
 });
 
 test.describe("AI転職エージェント", () => {
-  test("相談例を選ぶと入力欄に入る。送信はPhase 3まで無効", async ({ page }) => {
+  test("相談例を選ぶと入力欄に入る。デモモードでは送信できない", async ({ page }) => {
     await page.goto("/agent");
     await page.getByRole("radio", { name: "面接対策" }).click();
     await expect(page.getByRole("radio", { name: "面接対策" })).toHaveAttribute("aria-checked", "true");
     await page.getByRole("button", { name: "模擬面接をしてほしい" }).click();
     await expect(page.getByLabel("AIへの相談内容")).toHaveValue("模擬面接をしてほしい");
     await expect(page.getByRole("button", { name: /送信/ })).toBeDisabled();
+    await expect(page.getByText("デモモードではAIと相談できません").first()).toBeVisible();
+  });
+
+  test("デモモードでは相談履歴・キャリア分析は空で、分析は実行できない", async ({ page }) => {
+    await page.goto("/agent");
+    await expect(page.getByText("まだ相談履歴はありません")).toBeVisible();
+    await expect(page.getByRole("button", { name: "キャリア分析を実行" })).toBeDisabled();
+  });
+
+  test("デモモードではAPI・分析結果画面を利用できない", async ({ page, request }) => {
+    const res = await request.post("/api/agent/chat", {
+      data: { conversationId: null, mode: "career", message: "テスト" },
+    });
+    expect(res.status()).toBe(403);
+    const bad = await request.post("/api/agent/chat", {
+      headers: { "content-type": "text/plain" },
+      data: "{}",
+    });
+    expect(bad.status()).toBe(403);
+    const analysis = await page.goto("/agent/analyses/00000000-0000-4000-8000-000000000000");
+    expect(analysis?.status()).toBe(404);
   });
 });
 

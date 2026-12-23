@@ -92,6 +92,10 @@ describe("careerSchema", () => {
     expect(v.isCurrent).toBe(true);
     expect(v.endDate).toBeNull();
   });
+  it("学歴フォームのように送信されない項目（業務内容）は null", () => {
+    const v = careerSchema.parse({ id: "", kind: "education", organization: "サンプル大学", title: "", startDate: "2012-04", endDate: "2016-03" });
+    expect(v).toMatchObject({ description: null, isCurrent: false, endDate: "2016-03" });
+  });
   it("会社名は必須", () => {
     expect(careerSchema.safeParse({ ...base, organization: " " }).success).toBe(false);
   });

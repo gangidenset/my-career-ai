@@ -95,6 +95,52 @@ export type ActivityLogRow = {
   created_at: string;
 };
 
+export type AiMode = "career" | "job" | "company" | "document" | "interview" | "consult";
+
+export type AiConversationRow = {
+  id: string;
+  user_id: string;
+  mode: AiMode;
+  title: string | null;
+  application_id: string | null;
+  summary: string | null;
+  summarized_message_count: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AiMessageRow = {
+  id: string;
+  user_id: string;
+  conversation_id: string;
+  role: "user" | "assistant";
+  content: string;
+  metadata: Json | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AiAnalysisType = "career" | "job_posting" | "company" | "matching" | "interview" | "suggestion";
+
+export type AiAnalysisRow = {
+  id: string;
+  user_id: string;
+  analysis_type: AiAnalysisType;
+  company_id: string | null;
+  job_posting_id: string | null;
+  application_id: string | null;
+  conversation_id: string | null;
+  title: string | null;
+  summary: string | null;
+  content: Json;
+  score: number | null;
+  model: string | null;
+  user_rating: number | null;
+  user_feedback: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -106,10 +152,13 @@ export type Database = {
         "kind" | "title" | "storage_path" | "file_name" | "mime_type" | "size_bytes"
       >;
       activity_logs: Table<ActivityLogRow, "action">;
+      ai_conversations: Table<AiConversationRow, never>;
+      ai_messages: Table<AiMessageRow, "conversation_id" | "role" | "content">;
+      ai_analysis: Table<AiAnalysisRow, "analysis_type">;
     };
     Views: { [_ in never]: never };
     Functions: { [_ in never]: never };
-    Enums: { [_ in never]: never };
+    Enums: { ai_mode: AiMode };
     CompositeTypes: { [_ in never]: never };
   };
 };

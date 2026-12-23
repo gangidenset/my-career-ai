@@ -22,17 +22,18 @@ import type { CareerHistory, Profile, Skill } from "@/types/domain";
 const errorProps = (id: string, error?: string) =>
   error ? { "aria-invalid": true, "aria-describedby": `${id}-error` } : {};
 
-function EditButton({ label = "編集" }: { label?: string }) {
+// DialogTrigger（asChild）が渡す onClick・ref などをボタンまで届けるため、props をそのまま渡す
+function EditButton({ label = "編集", ...props }: { label?: string } & React.ComponentProps<typeof Button>) {
   return (
-    <Button variant="outline" size="sm">
+    <Button variant="outline" size="sm" {...props}>
       <Pencil /> {label}
     </Button>
   );
 }
 
-function AddButton({ label }: { label: string }) {
+function AddButton({ label, ...props }: { label: string } & React.ComponentProps<typeof Button>) {
   return (
-    <Button variant="outline" size="sm">
+    <Button variant="outline" size="sm" {...props}>
       <Plus /> {label}
     </Button>
   );
