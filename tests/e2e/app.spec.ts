@@ -96,6 +96,31 @@ test.describe("AI転職エージェント", () => {
   });
 });
 
+test.describe("プロフィール・書類（デモモード）", () => {
+  test("サンプルを閲覧でき、編集・アップロードはできない", async ({ page }) => {
+    await page.goto("/profile");
+    await expect(page.getByText("デモモードのため編集・アップロードはできません")).toBeVisible();
+    await expect(page.getByRole("button", { name: /編集|追加/ })).toHaveCount(0);
+
+    await page.getByRole("tab", { name: "職歴・学歴" }).click();
+    await expect(page.getByText("架空ソフトウェア株式会社")).toBeVisible();
+
+    await page.getByRole("tab", { name: "書類" }).click();
+    await expect(page.getByRole("button", { name: "ファイルを選択" })).toBeDisabled();
+    await expect(page.getByTestId("document-list").locator(":scope > li")).not.toHaveCount(0);
+    // 解析・ダウンロード操作は表示しない
+    await expect(page.getByRole("button", { name: /AIで解析/ })).toHaveCount(0);
+  });
+
+  test("デモモードでは書類のダウンロード・解析結果画面にアクセスできない", async ({ page, request }) => {
+    const id = "00000000-0000-4000-8000-000000000000";
+    const download = await request.get(`/profile/documents/${id}/download`, { maxRedirects: 0 });
+    expect(download.status()).toBe(404);
+    const review = await page.goto(`/profile/documents/${id}/review`);
+    expect(review?.status()).toBe(404);
+  });
+});
+
 test.describe("デモモード・セキュリティ", () => {
   test("ログイン画面はデモモードの案内を表示", async ({ page }) => {
     await page.goto("/login");

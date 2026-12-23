@@ -71,6 +71,7 @@ beforeAll(async () => {
   await db.exec(SUPABASE_STUB);
   await db.exec(readFileSync("supabase/migrations/20261223000000_initial_schema.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20261223000100_storage.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20261223000200_document_parsing.sql", "utf8"));
   await db.exec(GRANTS);
   await db.exec(`insert into auth.users (id) values ('${USER_A}'), ('${USER_B}');`);
 });
@@ -191,5 +192,25 @@ describe("RLS（本人のデータのみアクセス可能）", () => {
     ).rejects.toThrow(/row-level security/);
     const seenByB = await asUser(USER_B, () => db.query(`select name from storage.objects`));
     expect(seenByB.rows).toEqual([]);
+  });
+});
+
+describe("書類解析（Phase 2）", () => {
+  it("AI解析ステータスは決められた値のみ・保存パスは重複不可", async () => {
+    await asUser(USER_A, async () => {
+      await db.exec(
+        `insert into public.documents (kind, title, storage_path, file_name, mime_type, size_bytes)
+         values ('cv', '職務経歴書', '${USER_A}/doc-1.pdf', 'cv.pdf', 'application/pdf', 100);`,
+      );
+      const { rows } = await db.query<{ ai_parse_status: string }>(`select ai_parse_status from public.documents`);
+      expect(rows).toEqual([{ ai_parse_status: "none" }]);
+      await expect(db.exec(`update public.documents set ai_parse_status = 'unknown';`)).rejects.toThrow(/check/);
+      await expect(
+        db.exec(
+          `insert into public.documents (kind, title, storage_path, file_name, mime_type, size_bytes)
+           values ('cv', '重複', '${USER_A}/doc-1.pdf', 'cv.pdf', 'application/pdf', 100);`,
+        ),
+      ).rejects.toThrow(/duplicate key/);
+    });
   });
 });

@@ -1,33 +1,32 @@
 import type { Metadata } from "next";
-import { FileText, GraduationCap, Pencil, Upload, BriefcaseBusiness } from "lucide-react";
-import { ComingSoonButton } from "@/components/common/coming-soon";
+import { BriefcaseBusiness, GraduationCap, Info } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { SampleDataNotice } from "@/components/common/sample-data-notice";
+import { DocumentList } from "@/components/profile/document-list";
+import { DocumentUploader } from "@/components/profile/document-uploader";
+import {
+  BasicInfoDialog,
+  CareerDialog,
+  DeleteCareerButton,
+  DeleteSkillButton,
+  PreferencesDialog,
+  SkillDialog,
+} from "@/components/profile/profile-forms";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  formatDateTime,
-  formatFileSize,
-  formatSalaryRange,
-  formatYearMonth,
-} from "@/lib/format";
-import {
-  SAMPLE_CAREER_HISTORIES,
-  SAMPLE_DOCUMENTS,
-  SAMPLE_PROFILE,
-  SAMPLE_SKILLS,
-} from "@/lib/sample-data";
+import { isAiConfigured } from "@/lib/ai/config";
+import { getAuthContext } from "@/lib/auth";
+import { getProfileBundle } from "@/lib/data/profile";
+import { formatSalaryRange, formatYearMonth } from "@/lib/format";
+import { SAMPLE_PROFILE_BUNDLE } from "@/lib/sample-data";
 import { cn } from "@/lib/utils";
-import type { DocumentFile } from "@/types/domain";
+import type { CareerHistory, ProfileBundle } from "@/types/domain";
 
 export const metadata: Metadata = { title: "プロフィール・書類管理" };
 
-const DOCUMENT_KIND_LABEL: Record<DocumentFile["kind"], string> = {
-  resume: "履歴書",
-  cv: "職務経歴書",
-  other: "その他",
-};
+// 書類アップロード時のテキスト抽出・AI解析に時間がかかる場合がある
+export const maxDuration = 60;
 
 function InfoRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -38,7 +37,12 @@ function InfoRow({ label, children }: { label: string; children: React.ReactNode
   );
 }
 
+function Empty({ children }: { children: React.ReactNode }) {
+  return <span className="text-muted-foreground">{children}</span>;
+}
+
 function TagList({ items }: { items: string[] }) {
+  if (items.length === 0) return <Empty>未設定</Empty>;
   return (
     <div className="flex flex-wrap gap-1.5">
       {items.map((item) => (
@@ -54,35 +58,68 @@ function SkillLevel({ level }: { level: number }) {
   return (
     <span className="flex gap-0.5" aria-label={`習熟度 ${level} / 5`}>
       {[1, 2, 3, 4, 5].map((n) => (
-        <span
-          key={n}
-          className={cn("h-1.5 w-4 rounded-full", n <= level ? "bg-primary" : "bg-muted")}
-        />
+        <span key={n} className={cn("h-1.5 w-4 rounded-full", n <= level ? "bg-primary" : "bg-muted")} />
       ))}
     </span>
   );
 }
 
-const editButton = (
-  <ComingSoonButton phase={2}>
-    <Pencil /> 編集
-  </ComingSoonButton>
-);
+function period(c: CareerHistory): string {
+  const start = c.startDate ? formatYearMonth(c.startDate) : "時期未設定";
+  const end = c.isCurrent ? "現在" : c.endDate ? formatYearMonth(c.endDate) : "";
+  return end ? `${start} 〜 ${end}` : start;
+}
 
-export default function ProfilePage() {
-  const p = SAMPLE_PROFILE;
-  const works = SAMPLE_CAREER_HISTORIES.filter((c) => c.kind === "work");
-  const educations = SAMPLE_CAREER_HISTORIES.filter((c) => c.kind === "education");
-  const skills = SAMPLE_SKILLS.filter((s) => s.category === "skill");
-  const certifications = SAMPLE_SKILLS.filter((s) => s.category === "certification");
+function CareerList({ items, editable }: { items: CareerHistory[]; editable: boolean }) {
+  if (items.length === 0) return <p className="text-sm text-muted-foreground">まだ登録されていません</p>;
+  return (
+    <ol className="space-y-5">
+      {items.map((c) => (
+        <li key={c.id} className="flex gap-2 border-l-2 border-primary/30 pl-4">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-muted-foreground">{period(c)}</p>
+            <p className="mt-0.5 font-medium">{c.organization}</p>
+            {c.title ? <p className="text-sm text-muted-foreground">{c.title}</p> : null}
+            {c.description ? <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap">{c.description}</p> : null}
+          </div>
+          {editable ? (
+            <div className="flex shrink-0 items-start">
+              <CareerDialog career={c} kind={c.kind} />
+              <DeleteCareerButton career={c} />
+            </div>
+          ) : null}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export default async function ProfilePage() {
+  const ctx = await getAuthContext();
+  const editable = ctx.mode === "authenticated";
+  const data: ProfileBundle = editable ? await getProfileBundle(ctx.supabase) : SAMPLE_PROFILE_BUNDLE;
+  const aiEnabled = isAiConfigured();
+
+  const p = data.profile;
+  const works = data.careers.filter((c) => c.kind === "work");
+  const educations = data.careers.filter((c) => c.kind === "education");
+  const skills = data.skills.filter((s) => s.category === "skill");
+  const certifications = data.skills.filter((s) => s.category === "certification");
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="プロフィール・書類管理"
         description="AIが参照するあなたの基本情報と、転職活動に必要な書類を管理します"
-        actions={<SampleDataNotice />}
+        actions={editable ? null : <SampleDataNotice />}
       />
+
+      {!editable ? (
+        <p className="flex items-center gap-2 rounded-lg border bg-background px-4 py-3 text-sm text-muted-foreground">
+          <Info className="size-4 shrink-0 text-primary" aria-hidden />
+          デモモードのため編集・アップロードはできません。Supabaseを設定してログインすると利用できます。
+        </p>
+      ) : null}
 
       <Tabs defaultValue="basic">
         <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
@@ -99,13 +136,17 @@ export default function ProfilePage() {
           <Card>
             <CardHeader>
               <CardTitle>基本情報</CardTitle>
-              <CardAction>{editButton}</CardAction>
+              {editable ? (
+                <CardAction>
+                  <BasicInfoDialog profile={p} />
+                </CardAction>
+              ) : null}
             </CardHeader>
             <CardContent>
               <dl className="divide-y">
-                <InfoRow label="氏名">{p.fullName}</InfoRow>
-                <InfoRow label="年齢">{p.age !== null ? `${p.age}歳` : "未設定"}</InfoRow>
-                <InfoRow label="居住地">{p.location}</InfoRow>
+                <InfoRow label="氏名">{p.fullName ?? <Empty>未設定</Empty>}</InfoRow>
+                <InfoRow label="年齢">{p.age !== null ? `${p.age}歳` : <Empty>未設定</Empty>}</InfoRow>
+                <InfoRow label="居住地">{p.location ?? <Empty>未設定</Empty>}</InfoRow>
               </dl>
             </CardContent>
           </Card>
@@ -118,23 +159,14 @@ export default function ProfilePage() {
                 <BriefcaseBusiness className="size-4 text-primary" aria-hidden />
                 職歴・実務経験
               </CardTitle>
-              <CardAction>{editButton}</CardAction>
+              {editable ? (
+                <CardAction>
+                  <CareerDialog kind="work" />
+                </CardAction>
+              ) : null}
             </CardHeader>
             <CardContent>
-              <ol className="space-y-5">
-                {works.map((w) => (
-                  <li key={w.id} className="border-l-2 border-primary/30 pl-4">
-                    <p className="text-xs text-muted-foreground">
-                      {formatYearMonth(w.startDate)} 〜 {formatYearMonth(w.endDate)}
-                    </p>
-                    <p className="mt-0.5 font-medium">{w.organization}</p>
-                    <p className="text-sm text-muted-foreground">{w.title}</p>
-                    {w.description ? (
-                      <p className="mt-2 text-sm leading-relaxed">{w.description}</p>
-                    ) : null}
-                  </li>
-                ))}
-              </ol>
+              <CareerList items={works} editable={editable} />
             </CardContent>
           </Card>
           <Card>
@@ -143,20 +175,14 @@ export default function ProfilePage() {
                 <GraduationCap className="size-4 text-primary" aria-hidden />
                 学歴
               </CardTitle>
+              {editable ? (
+                <CardAction>
+                  <CareerDialog kind="education" />
+                </CardAction>
+              ) : null}
             </CardHeader>
             <CardContent>
-              <ul className="space-y-3">
-                {educations.map((e) => (
-                  <li key={e.id}>
-                    <p className="text-xs text-muted-foreground">
-                      {formatYearMonth(e.startDate)} 〜 {formatYearMonth(e.endDate)}
-                    </p>
-                    <p className="mt-0.5 text-sm font-medium">
-                      {e.organization} {e.title}
-                    </p>
-                  </li>
-                ))}
-              </ul>
+              <CareerList items={educations} editable={editable} />
             </CardContent>
           </Card>
         </TabsContent>
@@ -165,28 +191,61 @@ export default function ProfilePage() {
           <Card>
             <CardHeader>
               <CardTitle>技術スキル</CardTitle>
-              <CardAction>{editButton}</CardAction>
+              {editable ? (
+                <CardAction>
+                  <SkillDialog category="skill" />
+                </CardAction>
+              ) : null}
             </CardHeader>
             <CardContent>
-              <ul className="divide-y">
-                {skills.map((s) => (
-                  <li key={s.id} className="flex items-center gap-4 py-3">
-                    <span className="flex-1 text-sm font-medium">{s.name}</span>
-                    {s.years !== null ? (
-                      <span className="text-xs text-muted-foreground">{s.years}年</span>
-                    ) : null}
-                    {s.level !== null ? <SkillLevel level={s.level} /> : null}
-                  </li>
-                ))}
-              </ul>
+              {skills.length === 0 ? (
+                <p className="text-sm text-muted-foreground">まだ登録されていません</p>
+              ) : (
+                <ul className="divide-y">
+                  {skills.map((s) => (
+                    <li key={s.id} className="flex items-center gap-3 py-2.5">
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium">{s.name}</span>
+                      {s.years !== null ? <span className="text-xs text-muted-foreground">{s.years}年</span> : null}
+                      {s.level !== null ? <SkillLevel level={s.level} /> : null}
+                      {editable ? (
+                        <span className="flex shrink-0">
+                          <SkillDialog skill={s} category="skill" />
+                          <DeleteSkillButton skill={s} />
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </CardContent>
           </Card>
           <Card>
             <CardHeader>
               <CardTitle>保有資格</CardTitle>
+              {editable ? (
+                <CardAction>
+                  <SkillDialog category="certification" />
+                </CardAction>
+              ) : null}
             </CardHeader>
             <CardContent>
-              <TagList items={certifications.map((c) => c.name)} />
+              {certifications.length === 0 ? (
+                <p className="text-sm text-muted-foreground">まだ登録されていません</p>
+              ) : (
+                <ul className="divide-y">
+                  {certifications.map((s) => (
+                    <li key={s.id} className="flex items-center gap-3 py-2.5">
+                      <span className="min-w-0 flex-1 truncate text-sm">{s.name}</span>
+                      {editable ? (
+                        <span className="flex shrink-0">
+                          <SkillDialog skill={s} category="certification" />
+                          <DeleteSkillButton skill={s} />
+                        </span>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </CardContent>
           </Card>
         </TabsContent>
@@ -195,7 +254,11 @@ export default function ProfilePage() {
           <Card>
             <CardHeader>
               <CardTitle>希望条件</CardTitle>
-              <CardAction>{editButton}</CardAction>
+              {editable ? (
+                <CardAction>
+                  <PreferencesDialog profile={p} />
+                </CardAction>
+              ) : null}
             </CardHeader>
             <CardContent>
               <dl className="divide-y">
@@ -205,22 +268,28 @@ export default function ProfilePage() {
                 <InfoRow label="希望勤務地">
                   <TagList items={p.desiredLocations} />
                 </InfoRow>
-                <InfoRow label="希望年収">
-                  {formatSalaryRange(p.desiredSalaryMin, p.desiredSalaryMax)}
-                </InfoRow>
+                <InfoRow label="希望年収">{formatSalaryRange(p.desiredSalaryMin, p.desiredSalaryMax)}</InfoRow>
                 <InfoRow label="転職理由">
-                  <p className="leading-relaxed">{p.jobChangeReason}</p>
+                  {p.jobChangeReason ? (
+                    <p className="leading-relaxed whitespace-pre-wrap">{p.jobChangeReason}</p>
+                  ) : (
+                    <Empty>未設定</Empty>
+                  )}
                 </InfoRow>
                 <InfoRow label="重視する条件">
-                  <ol className="flex flex-wrap gap-1.5">
-                    {p.priorities.map((item, i) => (
-                      <li key={item}>
-                        <Badge variant="outline">
-                          {i + 1}. {item}
-                        </Badge>
-                      </li>
-                    ))}
-                  </ol>
+                  {p.priorities.length === 0 ? (
+                    <Empty>未設定</Empty>
+                  ) : (
+                    <ol className="flex flex-wrap gap-1.5">
+                      {p.priorities.map((item, i) => (
+                        <li key={item}>
+                          <Badge variant="outline">
+                            {i + 1}. {item}
+                          </Badge>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
                 </InfoRow>
               </dl>
             </CardContent>
@@ -232,52 +301,23 @@ export default function ProfilePage() {
             <CardHeader>
               <CardTitle>書類のアップロード</CardTitle>
               <CardDescription>
-                アップロードした書類はAIが解析し、内容を確認・修正したうえでプロフィールに反映できます。
+                アップロードした書類はテキストを抽出し、AIで解析できます。解析結果は確認・修正してからプロフィールに反映します。
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div
-                aria-disabled
-                className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed bg-muted/30 px-6 py-10 text-center"
-              >
-                <span className="flex size-11 items-center justify-center rounded-full bg-accent text-primary">
-                  <Upload className="size-5" aria-hidden />
-                </span>
-                <p className="mt-3 text-sm font-medium">ファイルをドラッグ＆ドロップ</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  PDF・Word（.docx）に対応予定 ・ 非公開ストレージに保存
-                </p>
-                <div className="mt-4">
-                  <ComingSoonButton phase={2}>ファイルを選択</ComingSoonButton>
-                </div>
-              </div>
+              <DocumentUploader userId={editable ? ctx.user.id : null} enabled={editable} />
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
               <CardTitle>保存済みの書類</CardTitle>
+              {editable && !aiEnabled ? (
+                <CardDescription>AI解析を使うには ANTHROPIC_API_KEY を設定してください</CardDescription>
+              ) : null}
             </CardHeader>
             <CardContent>
-              <ul className="divide-y">
-                {SAMPLE_DOCUMENTS.map((doc) => (
-                  <li key={doc.id} className="flex items-center gap-3 py-3">
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent text-primary">
-                      <FileText className="size-4" aria-hidden />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{doc.title}</p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {doc.fileName} ・ {formatFileSize(doc.sizeBytes)} ・{" "}
-                        {formatDateTime(doc.uploadedAt)}
-                      </p>
-                    </div>
-                    <Badge variant="secondary" className="hidden sm:inline-flex">
-                      {DOCUMENT_KIND_LABEL[doc.kind]}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
+              <DocumentList documents={data.documents} editable={editable} aiEnabled={aiEnabled} />
             </CardContent>
           </Card>
         </TabsContent>

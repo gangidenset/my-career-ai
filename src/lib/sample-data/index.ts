@@ -10,6 +10,7 @@
  */
 import type {
   ActivityLog,
+  ProfileBundle,
   AiSuggestion,
   Application,
   CareerHistory,
@@ -42,6 +43,7 @@ export const SAMPLE_CAREER_HISTORIES: CareerHistory[] = [
     title: "Webエンジニア（リーダー）",
     startDate: "2020-04",
     endDate: null,
+    isCurrent: true,
     description:
       "SaaSプロダクトのフロントエンド・バックエンド開発。4名チームのリーダーとして設計レビューと採用面接を担当。",
   },
@@ -52,6 +54,7 @@ export const SAMPLE_CAREER_HISTORIES: CareerHistory[] = [
     title: "プログラマー",
     startDate: "2016-04",
     endDate: "2020-03",
+    isCurrent: false,
     description: "業務システムの受託開発。要件定義から運用保守まで経験。",
   },
   {
@@ -61,7 +64,8 @@ export const SAMPLE_CAREER_HISTORIES: CareerHistory[] = [
     title: "情報工学科 卒業",
     startDate: "2012-04",
     endDate: "2016-03",
-    description: "",
+    isCurrent: false,
+    description: null,
   },
 ];
 
@@ -84,6 +88,11 @@ export const SAMPLE_DOCUMENTS: DocumentFile[] = [
     mimeType: "application/pdf",
     sizeBytes: 245_000,
     uploadedAt: "2026-12-18T10:00:00+09:00",
+    extractionStatus: "done",
+    extractionError: null,
+    aiParseStatus: "done",
+    aiParseError: null,
+    appliedAt: "2026-12-18T10:05:00+09:00",
   },
   {
     id: "doc-2",
@@ -94,6 +103,11 @@ export const SAMPLE_DOCUMENTS: DocumentFile[] = [
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     sizeBytes: 88_000,
     uploadedAt: "2026-12-15T21:30:00+09:00",
+    extractionStatus: "done",
+    extractionError: null,
+    aiParseStatus: "none",
+    aiParseError: null,
+    appliedAt: null,
   },
 ];
 
@@ -337,3 +351,10 @@ export const SAMPLE_ACTIVITY_LOGS: ActivityLog[] = [
 export function getSampleApplication(id: string): Application | undefined {
   return SAMPLE_APPLICATIONS.find((app) => app.id === id);
 }
+
+export const SAMPLE_PROFILE_BUNDLE: ProfileBundle = {
+  profile: SAMPLE_PROFILE,
+  careers: SAMPLE_CAREER_HISTORIES,
+  skills: SAMPLE_SKILLS,
+  documents: SAMPLE_DOCUMENTS,
+};

@@ -7,14 +7,14 @@ import type { ApplicationStatus } from "@/lib/constants/application-status";
  */
 
 export type Profile = {
-  fullName: string;
+  fullName: string | null;
   age: number | null;
-  location: string;
+  location: string | null;
   desiredJobTypes: string[];
   desiredLocations: string[];
   desiredSalaryMin: number | null; // 万円
   desiredSalaryMax: number | null; // 万円
-  jobChangeReason: string;
+  jobChangeReason: string | null;
   priorities: string[];
 };
 
@@ -22,17 +22,18 @@ export type CareerHistory = {
   id: string;
   kind: "work" | "education";
   organization: string;
-  title: string;
-  startDate: string; // YYYY-MM
-  endDate: string | null; // null = 現在
-  description: string;
+  title: string | null;
+  startDate: string | null; // YYYY-MM
+  endDate: string | null; // YYYY-MM
+  isCurrent: boolean;
+  description: string | null;
 };
 
 export type Skill = {
   id: string;
   category: "skill" | "certification";
   name: string;
-  level: 1 | 2 | 3 | 4 | 5 | null;
+  level: number | null; // 1-5
   years: number | null;
 };
 
@@ -44,6 +45,19 @@ export type DocumentFile = {
   mimeType: string;
   sizeBytes: number;
   uploadedAt: string; // ISO
+  extractionStatus: "pending" | "processing" | "done" | "failed";
+  extractionError: string | null;
+  aiParseStatus: "none" | "processing" | "done" | "failed";
+  aiParseError: string | null;
+  appliedAt: string | null;
+};
+
+/** プロフィール画面で扱うデータ一式 */
+export type ProfileBundle = {
+  profile: Profile;
+  careers: CareerHistory[];
+  skills: Skill[];
+  documents: DocumentFile[];
 };
 
 export type Company = {
