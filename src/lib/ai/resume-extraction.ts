@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { buildJsonPrompt } from "@/lib/ai/prompt-export";
 import { redactContactInfo } from "@/lib/ai/redact";
 
 /**
@@ -63,7 +64,7 @@ export type StoredExtraction = {
 
 export class ResumeExtractionError extends Error {}
 
-const SYSTEM_PROMPT = `あなたは転職支援のアシスタントです。履歴書・職務経歴書から抽出したテキストを読み、本人のプロフィール候補を構造化してください。
+export const RESUME_SYSTEM_PROMPT = `あなたは転職支援のアシスタントです。履歴書・職務経歴書から抽出したテキストを読み、本人のプロフィール候補を構造化してください。
 
 - 文書に書かれている事実だけを抽出し、推測や補完はしないでください。記載がない項目は null にしてください。
 - 日付は YYYY-MM 形式に変換してください（和暦は西暦に変換）。月が不明な場合は null にしてください。
@@ -76,6 +77,21 @@ const SYSTEM_PROMPT = `あなたは転職支援のアシスタントです。履
  * Claude API でテキストを構造化する。
  * テキストは送信前に連絡先情報を伏せ字にする。
  */
+const resumeUserMessage = (redacted: string) =>
+  `以下の書類テキストからプロフィール候補を抽出してください。\n\n<document>\n${redacted}\n</document>`;
+
+/** 任意のAIに貼り付けるプロンプト（連絡先を伏せ字にした書類テキストを含む） */
+export function buildResumePrompt(text: string): { prompt: string; redactedCount: number } {
+  const { text: redacted, redactedCount } = redactContactInfo(text);
+  const prompt = buildJsonPrompt({
+    instructions: RESUME_SYSTEM_PROMPT,
+    data: `<document>\n${redacted}\n</document>`,
+    task: "上記の書類テキストからプロフィール候補を抽出してください。",
+    schema: resumeExtractionSchema,
+  });
+  return { prompt, redactedCount };
+}
+
 export async function extractResume(
   client: Anthropic,
   text: string,
@@ -92,11 +108,11 @@ export async function extractResume(
       effort: "medium",
       format: betaZodOutputFormat(resumeExtractionSchema),
     },
-    system: SYSTEM_PROMPT,
+    system: RESUME_SYSTEM_PROMPT,
     messages: [
       {
         role: "user",
-        content: `以下の書類テキストからプロフィール候補を抽出してください。\n\n<document>\n${redacted}\n</document>`,
+        content: resumeUserMessage(redacted),
       },
     ],
   });

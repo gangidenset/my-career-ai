@@ -70,7 +70,7 @@ export function readStoredCareerAnalysis(value: unknown): StoredCareerAnalysis |
   return parsed.success ? parsed.data : null;
 }
 
-const SYSTEM_PROMPT = `あなたは日本の転職市場に詳しいキャリアアドバイザーです。
+export const CAREER_ANALYSIS_SYSTEM_PROMPT = `あなたは日本の転職市場に詳しいキャリアアドバイザーです。
 <profile> に登録されたユーザー本人の情報だけを根拠に、キャリア分析を行ってください。
 
 - 登録情報に書かれていない経歴・実績・資格を推測で補わないこと。根拠が弱い項目はそのことを明記する。
@@ -93,7 +93,7 @@ export async function analyzeCareer(
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default",
     output_config: { effort: "medium", format: betaZodOutputFormat(careerAnalysisSchema) },
-    system: SYSTEM_PROMPT,
+    system: CAREER_ANALYSIS_SYSTEM_PROMPT,
     messages: [
       {
         role: "user",

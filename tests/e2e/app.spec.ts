@@ -92,7 +92,8 @@ test.describe("AI転職エージェント", () => {
     await expect(page.getByRole("radio", { name: "面接対策" })).toHaveAttribute("aria-checked", "true");
     await page.getByRole("button", { name: "模擬面接をしてほしい" }).click();
     await expect(page.getByLabel("AIへの相談内容")).toHaveValue("模擬面接をしてほしい");
-    await expect(page.getByRole("button", { name: /送信/ })).toBeDisabled();
+    // APIキーなし：プロンプトを作って任意のAIに貼り付ける方式
+    await expect(page.getByRole("button", { name: "プロンプトを作成" })).toBeDisabled();
     await expect(page.getByText("デモモードではAIと相談できません").first()).toBeVisible();
   });
 

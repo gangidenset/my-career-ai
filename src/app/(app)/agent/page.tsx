@@ -25,7 +25,8 @@ export const maxDuration = 300;
 export default async function AgentPage({ searchParams }: PageProps<"/agent">) {
   const ctx = await getAuthContext();
   const editable = ctx.mode === "authenticated";
-  const aiEnabled = isAiConfigured();
+  // APIキーがあればアプリから Claude API を呼ぶ。なければプロンプトを任意のAIに貼り付ける方式
+  const channel = isAiConfigured() ? "api" : "prompt";
   const { c } = await searchParams;
 
   let conversation = null;
@@ -50,11 +51,9 @@ export default async function AgentPage({ searchParams }: PageProps<"/agent">) {
     profileCount = { careers: bundle.careers.length, skills: bundle.skills.length };
   }
 
-  const disabledReason = !editable
-    ? "デモモードではAIと相談できません（Supabaseを設定してログインしてください）"
-    : !aiEnabled
-      ? "ANTHROPIC_API_KEY が未設定のため、AIと相談できません"
-      : undefined;
+  const disabledReason = editable
+    ? undefined
+    : "デモモードではAIと相談できません（Supabaseを設定してログインしてください）";
 
   const contextItems: { label: string; value: string; icon: LucideIcon }[] = [
     { label: "職歴・学歴", value: `${profileCount.careers}件`, icon: UserRound },
@@ -75,7 +74,8 @@ export default async function AgentPage({ searchParams }: PageProps<"/agent">) {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <AgentWorkspace
           key={conversation?.id ?? "new"}
-          enabled={editable && aiEnabled}
+          enabled={editable}
+          channel={channel}
           disabledReason={disabledReason}
           conversation={conversation}
         />
@@ -125,7 +125,7 @@ export default async function AgentPage({ searchParams }: PageProps<"/agent">) {
                   </p>
                 </Link>
               ) : null}
-              <RunAnalysisButton enabled={editable && aiEnabled} label={latest ? "最新の情報で再分析" : "キャリア分析を実行"} />
+              <RunAnalysisButton enabled={editable} channel={channel} label={latest ? "最新の情報で再分析" : "キャリア分析を実行"} />
               {analyses.length > 1 ? (
                 <ul className="space-y-1 border-t pt-3 text-xs">
                   {analyses.slice(1).map((a) => (

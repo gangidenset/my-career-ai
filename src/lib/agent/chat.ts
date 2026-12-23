@@ -1,37 +1,31 @@
 import "server-only";
 
 import type Anthropic from "@anthropic-ai/sdk";
-import { z } from "zod";
 import { describeApiError, describeStopReason } from "@/lib/agent/ai-errors";
-import { buildAgentContext, buildMessageHistory, type PastConversation } from "@/lib/agent/context";
+import {
+  buildChatInputs,
+  type ChatRequest,
+  createConversation,
+  loadConversationForChat,
+  makeTitle,
+} from "@/lib/agent/chat-context";
 import { needsSummaryUpdate, summarizeConversation } from "@/lib/agent/memory";
 import { systemInstructions } from "@/lib/agent/prompts";
-import { selectRelevant } from "@/lib/agent/relevance";
 import { type ChatStreamEvent, encodeEvent } from "@/lib/agent/stream-protocol";
 import type { AppSupabaseClient } from "@/lib/auth";
-import { logActivity } from "@/lib/data/activity";
-import { getConversation, listCareerAnalyses, listConversations } from "@/lib/data/agent";
-import { getProfileBundle } from "@/lib/data/profile";
+import { ChatRequestError } from "@/lib/agent/chat-context";
+import { getConversation } from "@/lib/data/agent";
 import type { Json } from "@/types/database";
 
-export const AGENT_MODE_VALUES = ["career", "job", "company", "document", "interview", "consult"] as const;
-export const MAX_MESSAGE_LENGTH = 4000;
-/** 1つの会話で保存するメッセージ数の上限（長すぎる会話は新しい会話に切り替えてもらう） */
-export const MAX_MESSAGES_PER_CONVERSATION = 200;
-/** APIに送る直近メッセージ数。それより前は会話の要約で補う */
-export const HISTORY_WINDOW = 20;
-
-export const chatRequestSchema = z.object({
-  conversationId: z.uuid().nullable(),
-  mode: z.enum(AGENT_MODE_VALUES),
-  message: z
-    .string()
-    .trim()
-    .min(1, { message: "相談内容を入力してください" })
-    .max(MAX_MESSAGE_LENGTH, { message: `相談内容は${MAX_MESSAGE_LENGTH}文字以内で入力してください` }),
-});
-
-export type ChatRequest = z.infer<typeof chatRequestSchema>;
+export {
+  AGENT_MODE_VALUES,
+  ChatRequestError,
+  chatRequestSchema,
+  HISTORY_WINDOW,
+  MAX_MESSAGE_LENGTH,
+  MAX_MESSAGES_PER_CONVERSATION,
+  type ChatRequest,
+} from "@/lib/agent/chat-context";
 
 export type ChatDeps = {
   supabase: AppSupabaseClient;
@@ -41,20 +35,6 @@ export type ChatDeps = {
   schedule: (task: () => Promise<void>) => void;
   signal?: AbortSignal;
 };
-
-export class ChatRequestError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-  }
-}
-
-function makeTitle(message: string): string {
-  const oneLine = message.replace(/\s+/g, " ").trim();
-  return oneLine.length > 40 ? `${oneLine.slice(0, 40)}…` : oneLine;
-}
 
 /**
  * AIチャットの1往復を処理し、応答をストリーミングで返す。
@@ -67,58 +47,18 @@ export async function startChat(input: ChatRequest, deps: ChatDeps): Promise<Rea
   const { supabase } = deps;
 
   // ---- 1. 会話とメッセージの保存 ----
-  let conversation = input.conversationId ? await getConversation(supabase, input.conversationId) : null;
-  if (input.conversationId && !conversation) throw new ChatRequestError("相談が見つかりません", 404);
-  if (conversation && conversation.messages.length >= MAX_MESSAGES_PER_CONVERSATION) {
-    throw new ChatRequestError("この相談はメッセージ数の上限に達しました。新しい相談を始めてください", 400);
-  }
+  const conv =
+    (await loadConversationForChat(supabase, input.conversationId, 1)) ??
+    (await createConversation(supabase, input.mode, input.message));
 
-  if (!conversation) {
-    const { data, error } = await supabase
-      .from("ai_conversations")
-      .insert({ mode: input.mode, title: makeTitle(input.message) })
-      .select("id")
-      .single();
-    if (error) throw new ChatRequestError("相談を保存できませんでした", 500);
-    await logActivity(supabase, {
-      action: "agent.conversation_started",
-      entityType: "ai_conversation",
-      entityId: data.id,
-      summary: `AIに相談：${makeTitle(input.message)}`,
-    });
-    conversation = await getConversation(supabase, data.id);
-    if (!conversation) throw new ChatRequestError("相談を保存できませんでした", 500);
-  }
-  const conv = conversation;
+  // ---- 2. AIに渡す情報（必要なものだけ） ----
+  // 保存前の会話内容から組み立てる（今回の相談は history の末尾に含まれる）
+  const { context, history } = await buildChatInputs(supabase, conv, input.message);
 
   const { error: userMsgError } = await supabase
     .from("ai_messages")
     .insert({ conversation_id: conv.id, role: "user", content: input.message });
   if (userMsgError) throw new ChatRequestError("メッセージを保存できませんでした", 500);
-
-  // ---- 2. AIに渡す情報（必要なものだけ） ----
-  const [bundle, analyses, conversations] = await Promise.all([
-    getProfileBundle(supabase),
-    listCareerAnalyses(supabase, 1),
-    listConversations(supabase, 50),
-  ]);
-  const candidates: (PastConversation & { text: string })[] = conversations
-    .filter((c) => c.id !== conv.id && c.summary)
-    .map((c) => ({ id: c.id, title: c.title, summary: c.summary!, updatedAt: c.updatedAt, text: `${c.title ?? ""} ${c.summary}` }));
-  const pastConversations = selectRelevant(input.message, candidates);
-
-  const allMessages = [...conv.messages, { role: "user" as const, content: input.message }];
-  const truncated = allMessages.length > HISTORY_WINDOW;
-  const latest = analyses[0];
-  const context = buildAgentContext({
-    bundle,
-    analysis: latest
-      ? { createdAt: latest.createdAt, result: latest.analysis.result, userRating: latest.userRating, userFeedback: latest.userFeedback }
-      : null,
-    pastConversations,
-    currentSummary: truncated ? conv.summary : null,
-  });
-  const history = buildMessageHistory(allMessages, HISTORY_WINDOW);
 
   // ---- 3. ストリーミング ----
   const encoder = new TextEncoder();

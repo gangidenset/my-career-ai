@@ -14,7 +14,7 @@ const BASE_INSTRUCTIONS = `あなたは「My Career AI」の転職エージェ�
 - 情報の整理、分析、書類の下書き、面接質問の作成、次の行動の提案ができます。
 - 求人への応募、企業へのメール送信、面接日程の確定・変更、選考辞退、内定承諾、応募書類の最終確定は行えません。
   これらは必ず本人が判断・実行するものとして、手順や文案の提案にとどめてください。
-- 現時点ではWeb検索はできません。最新の求人相場・企業情報が必要な場合は、一般的な知識に基づく参考情報であることを明記してください。
+{{WEB_SEARCH}}
 
 ## 回答の書き方
 - 日本語で、結論を先に書いてください。
@@ -36,6 +36,15 @@ const MODE_INSTRUCTIONS: Record<AiMode, string> = {
     "今回の相談テーマは「転職相談」です。キャリア相談、転職理由の整理、応募企業や内定条件の比較、次に取るべき行動の提案を行ってください。",
 };
 
-export function systemInstructions(mode: AiMode): string {
-  return `${BASE_INSTRUCTIONS}\n\n## 今回のテーマ\n${MODE_INSTRUCTIONS[mode]}`;
+const WEB_SEARCH_RULE = {
+  // アプリから Claude API を直接呼ぶ場合（Web検索ツールは渡していない）
+  api: "- 現時点ではWeb検索はできません。最新の求人相場・企業情報が必要な場合は、一般的な知識に基づく参考情報であることを明記してください。",
+  // 本人が任意のAIにプロンプトを貼り付ける場合（AIによってはWeb検索ができる）
+  prompt:
+    "- Web検索を使える場合は、参照した情報の出典（URL）を示してください。使えない場合は、一般的な知識に基づく参考情報であることを明記してください。",
+};
+
+export function systemInstructions(mode: AiMode, channel: "api" | "prompt" = "api"): string {
+  const base = BASE_INSTRUCTIONS.replace("{{WEB_SEARCH}}", WEB_SEARCH_RULE[channel]);
+  return `${base}\n\n## 今回のテーマ\n${MODE_INSTRUCTIONS[mode]}`;
 }

@@ -5,7 +5,8 @@ import { z } from "zod";
 import type { ActionResult } from "@/lib/action-result";
 import { getWritableContext } from "@/lib/action-context";
 import { AI_MODEL, createAnthropicClient } from "@/lib/ai/config";
-import { extractResume, ResumeExtractionError } from "@/lib/ai/resume-extraction";
+import { MAX_PASTE_LENGTH, parsePastedJson } from "@/lib/ai/prompt-export";
+import { buildResumePrompt, extractResume, ResumeExtractionError, resumeExtractionSchema, type StoredExtraction } from "@/lib/ai/resume-extraction";
 import { logActivity } from "@/lib/data/activity";
 import { getDocumentRow } from "@/lib/data/profile";
 import { applyExtractionSchema, planExtractionApply } from "@/lib/documents/apply-extraction";
@@ -191,6 +192,63 @@ export async function analyzeDocument(id: string): Promise<ActionResult> {
     revalidatePath(PROFILE_PATH);
     return { ok: false, error: message };
   }
+}
+
+/** 解析できる書類を取得する（本人の書類・テキスト抽出済み） */
+async function getParsableDocument(supabase: Parameters<typeof getDocumentRow>[0], id: string) {
+  const parsedId = idSchema.safeParse(id);
+  if (!parsedId.success) return { ok: false as const, error: "IDが正しくありません" };
+  const doc = await getDocumentRow(supabase, parsedId.data);
+  if (!doc) return { ok: false as const, error: "書類が見つかりません" };
+  if (doc.extraction_status !== "done" || !doc.extracted_text) {
+    return { ok: false as const, error: "この書類はテキストを抽出できていないため解析できません" };
+  }
+  return { ok: true as const, doc: { ...doc, extracted_text: doc.extracted_text } };
+}
+
+/** 書類解析：任意のAIに貼り付けるプロンプトを作る（連絡先は伏せ字） */
+export async function getDocumentPrompt(id: string): Promise<ActionResult<{ prompt: string }>> {
+  const ctx = await getWritableContext();
+  if (!ctx.ok) return ctx;
+  const found = await getParsableDocument(ctx.supabase, id);
+  if (!found.ok) return found;
+  return { ok: true, data: { prompt: buildResumePrompt(found.doc.extracted_text).prompt } };
+}
+
+/** 書類解析：AIの回答（JSON）を検証し、確認画面用の解析結果として保存する */
+export async function saveDocumentAnswer(id: string, text: string): Promise<ActionResult> {
+  const ctx = await getWritableContext();
+  if (!ctx.ok) return ctx;
+  const found = await getParsableDocument(ctx.supabase, id);
+  if (!found.ok) return found;
+  if (typeof text !== "string" || !text.trim()) return { ok: false, error: "AIの回答を貼り付けてください" };
+  if (text.length > MAX_PASTE_LENGTH) return { ok: false, error: `AIの回答は${MAX_PASTE_LENGTH}文字以内にしてください` };
+
+  const parsed = parsePastedJson(resumeExtractionSchema, text);
+  if (!parsed.ok) return parsed;
+
+  const stored: StoredExtraction = {
+    version: 1,
+    model: "external",
+    parsedAt: new Date().toISOString(),
+    redactedCount: buildResumePrompt(found.doc.extracted_text).redactedCount,
+    result: parsed.data,
+  };
+  const { error } = await ctx.supabase
+    .from("documents")
+    .update({
+      ai_parse_status: "done",
+      ai_parse_error: null,
+      ai_parsed_at: stored.parsedAt,
+      extracted_data: stored as unknown as Json,
+      applied_at: null,
+    })
+    .eq("id", found.doc.id);
+  if (error) return { ok: false, error: "解析結果を保存できませんでした" };
+
+  await logActivity(ctx.supabase, { action: "document.analyzed", entityType: "document", entityId: found.doc.id, summary: `書類「${found.doc.title}」の解析結果を保存` });
+  revalidatePath(PROFILE_PATH);
+  return { ok: true, message: "解析結果を保存しました。内容を確認してください" };
 }
 
 /** 本人が確認・修正したAI抽出結果をプロフィールに反映する */

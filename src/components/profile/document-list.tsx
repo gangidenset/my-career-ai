@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { CircleAlert, Download, FileText, ListChecks, LoaderCircle, Pencil, Sparkles } from "lucide-react";
-import { analyzeDocument, deleteDocument, updateDocument } from "@/app/(app)/profile/document-actions";
+import { analyzeDocument, deleteDocument, getDocumentPrompt, saveDocumentAnswer, updateDocument } from "@/app/(app)/profile/document-actions";
+import { ExternalAiDialog } from "@/components/ai/external-ai-steps";
 import { ConfirmDelete } from "@/components/profile/confirm-delete";
 import { FormField } from "@/components/profile/form-field";
 import { ActionDialog } from "@/components/profile/action-dialog";
@@ -86,7 +87,8 @@ function DocumentItem({ doc, editable, aiEnabled }: { doc: DocumentFile; editabl
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  const canAnalyze = editable && aiEnabled && doc.extractionStatus === "done";
+  const canAnalyze = editable && doc.extractionStatus === "done";
+  const analyzeLabel = doc.aiParseStatus === "done" ? "再解析" : "AIで解析";
   const analyzing = pending || doc.aiParseStatus === "processing";
 
   return (
@@ -124,22 +126,38 @@ function DocumentItem({ doc, editable, aiEnabled }: { doc: DocumentFile; editabl
 
       {editable && doc.extractionStatus === "done" ? (
         <div className="flex flex-wrap gap-2 pl-12">
-          <Button
-            size="sm"
-            variant={doc.aiParseStatus === "done" ? "outline" : "default"}
-            disabled={!canAnalyze || analyzing}
-            title={aiEnabled ? undefined : "ANTHROPIC_API_KEY が未設定です"}
-            onClick={() =>
-              startTransition(async () => {
-                setError(null);
-                const res = await analyzeDocument(doc.id);
-                if (!res.ok) setError(res.error);
-              })
-            }
-          >
-            {analyzing ? <LoaderCircle className="animate-spin" /> : <Sparkles />}
-            {analyzing ? "解析中…" : doc.aiParseStatus === "done" ? "再解析" : "AIで解析"}
-          </Button>
+          {aiEnabled ? (
+            <Button
+              size="sm"
+              variant={doc.aiParseStatus === "done" ? "outline" : "default"}
+              disabled={!canAnalyze || analyzing}
+              onClick={() =>
+                startTransition(async () => {
+                  setError(null);
+                  const res = await analyzeDocument(doc.id);
+                  if (!res.ok) setError(res.error);
+                })
+              }
+            >
+              {analyzing ? <LoaderCircle className="animate-spin" /> : <Sparkles />}
+              {analyzing ? "解析中…" : analyzeLabel}
+            </Button>
+          ) : (
+            // APIキーがない場合：プロンプトを任意のAIに貼り付けて解析する
+            <ExternalAiDialog
+              title={`書類の解析：${doc.title}`}
+              description="書類のテキスト（連絡先は伏せ字）を含むプロンプトを作成します。AIの回答（JSON）を貼り付けると、確認画面で内容を確かめてからプロフィールに反映できます。"
+              loadPrompt={() => getDocumentPrompt(doc.id)}
+              onSave={(answer) => saveDocumentAnswer(doc.id, answer)}
+              answerHint="AIが出力したJSONを貼り付けてください（```json で囲まれていても構いません）。"
+              saveLabel="解析結果を保存"
+              trigger={
+                <Button size="sm" variant={doc.aiParseStatus === "done" ? "outline" : "default"} disabled={!canAnalyze}>
+                  <Sparkles /> {analyzeLabel}
+                </Button>
+              }
+            />
+          )}
           {doc.aiParseStatus === "done" ? (
             <Button asChild size="sm">
               <Link href={`/profile/documents/${doc.id}/review`}>

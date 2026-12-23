@@ -313,7 +313,7 @@ export default async function ProfilePage() {
             <CardHeader>
               <CardTitle>保存済みの書類</CardTitle>
               {editable && !aiEnabled ? (
-                <CardDescription>AI解析を使うには ANTHROPIC_API_KEY を設定してください</CardDescription>
+                <CardDescription>「AIで解析」で作成したプロンプトを、お使いのAIに貼り付けて解析します</CardDescription>
               ) : null}
             </CardHeader>
             <CardContent>

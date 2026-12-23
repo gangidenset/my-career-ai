@@ -1,22 +1,31 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUp, Info, LoaderCircle, Plus, ShieldCheck, Sparkles, Square } from "lucide-react";
+import { getChatPrompt, saveChatAnswer } from "@/app/(app)/agent/actions";
 import { AGENT_MODES, type AgentMode } from "@/components/agent/agent-modes";
+import { ExternalAiSteps } from "@/components/ai/external-ai-steps";
 import { Markdown } from "@/components/agent/markdown";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { decodeEvents } from "@/lib/agent/stream-protocol";
+import { extractSummaryBlock, SUMMARY_END, SUMMARY_START } from "@/lib/agent/summary-block";
 import { cn } from "@/lib/utils";
 import type { ChatMessage, Conversation } from "@/types/domain";
 
 const MAX_LENGTH = 4000;
 
 type Props = {
-  /** AIと相談できる状態か（ログイン済み・APIキー設定済み） */
+  /** AIと相談できる状態か（ログイン済み） */
   enabled: boolean;
+  /**
+   * AIとのやり取りの方法。
+   * prompt：プロンプトをコピーして任意のAIに貼り付け、回答を貼り戻す（アプリからAIへは送信しない）
+   * api：アプリから Claude API を呼び出す（ANTHROPIC_API_KEY を設定した場合）
+   */
+  channel: "prompt" | "api";
   /** 相談できない理由（enabled=false のとき表示） */
   disabledReason?: string;
   /** 表示中の相談（新しい相談の場合は null） */
@@ -24,25 +33,71 @@ type Props = {
 };
 
 /** AI転職エージェントの相談画面 */
-export function AgentWorkspace({ enabled, disabledReason, conversation }: Props) {
+export function AgentWorkspace({ enabled, channel, disabledReason, conversation }: Props) {
   const router = useRouter();
   const [mode, setMode] = useState<AgentMode>(conversation?.mode ?? "career");
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>(conversation?.messages ?? []);
   const [streaming, setStreaming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** プロンプト方式：AIの回答の貼り付け待ちの相談 */
+  const [external, setExternal] = useState<{ message: string; prompt: string } | null>(null);
+  const [preparing, startPreparing] = useTransition();
   const abortRef = useRef<AbortController | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
-  const pending = streaming !== null;
+  const pending = streaming !== null || external !== null || preparing;
   const current = AGENT_MODES.find((m) => m.value === mode)!;
   const modeLocked = conversation !== null;
 
   useEffect(() => {
-    if (messages.length > 0 || streaming) endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
-  }, [messages.length, streaming]);
+    if (messages.length > 0 || streaming || external) endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [messages.length, streaming, external]);
+
+  /** プロンプト方式：参照情報を含むプロンプトを作る（この時点では保存しない） */
+  function preparePrompt() {
+    const text = input.trim();
+    if (!text || pending || !enabled) return;
+    setError(null);
+    startPreparing(async () => {
+      const res = await getChatPrompt({ conversationId: conversation?.id ?? null, mode, message: text });
+      if (!res.ok || !res.data) {
+        setError(res.ok ? "プロンプトを作成できませんでした" : res.error);
+        return;
+      }
+      setInput("");
+      setExternal({ message: text, prompt: res.data.prompt });
+    });
+  }
+
+  /** プロンプト方式：貼り付けられた回答を相談内容とあわせて保存する */
+  async function saveExternalAnswer(answer: string) {
+    if (!external) return { ok: false as const, error: "相談内容が見つかりません" };
+    const res = await saveChatAnswer({ conversationId: conversation?.id ?? null, mode, message: external.message, answer });
+    if (!res.ok || !res.data) return res;
+    const now = new Date().toISOString();
+    setMessages((prev) => [
+      ...prev,
+      { id: `local-${Date.now()}`, role: "user", content: external.message, createdAt: now },
+      { id: `local-a-${Date.now()}`, role: "assistant", content: extractSummaryBlock(answer).answer, createdAt: now },
+    ]);
+    setExternal(null);
+    if (!res.data.summarySaved) setError("回答の最後に「会話の要約」が見つからなかったため、要約（記憶）は更新していません");
+    if (res.data.conversationId !== conversation?.id) router.replace(`/agent?c=${res.data.conversationId}`, { scroll: false });
+    router.refresh();
+    return res;
+  }
+
+  function cancelExternal() {
+    if (external) setInput(external.message);
+    setExternal(null);
+  }
 
   async function send() {
+    if (channel === "prompt") {
+      preparePrompt();
+      return;
+    }
     const text = input.trim();
     if (!text || pending || !enabled) return;
 
@@ -186,7 +241,28 @@ export function AgentWorkspace({ enabled, disabledReason, conversation }: Props)
             {messages.map((m) => (
               <MessageBubble key={m.id} role={m.role} content={m.content} />
             ))}
-            {pending ? (
+            {external ? (
+              <>
+                <MessageBubble role="user" content={external.message} />
+                <li className="rounded-xl border border-primary/30 bg-accent/40 p-4" aria-label="お使いのAIでの相談">
+                  <ExternalAiSteps
+                    prompt={external.prompt}
+                    answerHint={
+                      <>
+                        回答の最後にある「{SUMMARY_START}〜{SUMMARY_END}」も含めて、全体を貼り付けてください（要約は次回以降の相談で使います）。
+                      </>
+                    }
+                    onSave={saveExternalAnswer}
+                    onCancel={cancelExternal}
+                  />
+                </li>
+              </>
+            ) : preparing ? (
+              <li className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+                <LoaderCircle className="size-4 animate-spin text-primary" aria-hidden />
+                プロンプトを作成しています…
+              </li>
+            ) : streaming !== null ? (
               streaming ? (
                 <MessageBubble role="assistant" content={streaming} />
               ) : (
@@ -206,8 +282,9 @@ export function AgentWorkspace({ enabled, disabledReason, conversation }: Props)
         <div ref={endRef} />
       </section>
 
-      {/* 入力欄 */}
+      {/* 入力欄（回答の貼り付け中は隠す。キャンセルすると相談内容を入力欄に戻す） */}
       <form
+        hidden={external !== null}
         onSubmit={(e) => {
           e.preventDefault();
           void send();
@@ -233,7 +310,7 @@ export function AgentWorkspace({ enabled, disabledReason, conversation }: Props)
             maxLength={MAX_LENGTH}
             className="max-h-40 min-h-12 resize-none border-0 shadow-none focus-visible:ring-0"
           />
-          {pending ? (
+          {streaming !== null ? (
             <Button
               type="button"
               size="icon"
@@ -248,9 +325,9 @@ export function AgentWorkspace({ enabled, disabledReason, conversation }: Props)
             <Button
               type="submit"
               size="icon"
-              disabled={!enabled || !input.trim()}
-              aria-label="送信"
-              title={enabled ? "送信（Ctrl / ⌘ + Enter）" : disabledReason}
+              disabled={!enabled || !input.trim() || pending}
+              aria-label={channel === "prompt" ? "プロンプトを作成" : "送信"}
+              title={enabled ? `${channel === "prompt" ? "プロンプトを作成" : "送信"}（Ctrl / ⌘ + Enter）` : disabledReason}
               className="mb-1 shrink-0 rounded-full"
             >
               <ArrowUp />
@@ -260,7 +337,11 @@ export function AgentWorkspace({ enabled, disabledReason, conversation }: Props)
         <div className="flex flex-col gap-1 border-t px-2 pt-2 text-[11px] text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <span className="flex items-center gap-1">
             <Info className="size-3" aria-hidden />
-            {enabled ? "Ctrl / ⌘ + Enter で送信 ・ AIの回答には誤りが含まれる場合があります" : disabledReason}
+            {!enabled
+              ? disabledReason
+              : channel === "prompt"
+                ? "Ctrl / ⌘ + Enter でプロンプトを作成 ・ お使いのAIに貼り付けて相談します"
+                : "Ctrl / ⌘ + Enter で送信 ・ AIの回答には誤りが含まれる場合があります"}
           </span>
           <span className="flex items-center gap-1">
             <ShieldCheck className="size-3" aria-hidden />
