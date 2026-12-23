@@ -153,3 +153,10 @@ export function formatApplicationsContext(apps: Application[], limit = 30): stri
   });
   return redactContactInfo(["## 登録している応募先（求人・企業）", ...lines].join("\n")).text;
 }
+
+/** AIチャットに渡す面接対策の要点（直近の振り返り・模擬面接の結果） */
+export function formatInterviewNotes(notes: { companyName: string; title: string; summary: string; createdAt: string }[]): string {
+  if (notes.length === 0) return "";
+  const lines = notes.map((n) => `- ${n.createdAt.slice(0, 10)} ${n.companyName}：${n.title}「${clip(n.summary, 200)}」`);
+  return redactContactInfo(["## 最近の面接対策・振り返り", ...lines].join("\n")).text;
+}

@@ -122,7 +122,7 @@ describe.skipIf(!integrationConfigured)("求人・企業管理（統合）", () 
   it("面接予定の追加・削除（次の予定に反映）", async () => {
     const id = await create({ companyName: "面接株式会社", title: "SRE" });
     expect(await actions.addInterview({ ok: true }, form({ applicationId: id, stage: "first", scheduledAt: "2030-02-01T10:00", format: "online", locationOrUrl: "https://meet.example/x" }))).toMatchObject({ ok: true });
-    expect(await actions.addInterview({ ok: true }, form({ applicationId: id, stage: "first", scheduledAt: "" }))).toMatchObject({ ok: false });
+    expect(await actions.addInterview({ ok: true }, form({ applicationId: id, stage: "first", scheduledAt: "来週" }))).toMatchObject({ ok: false });
     const d = await getApplicationDetail(a.supabase, id);
     expect(d?.interviews).toHaveLength(1);
     expect(d?.nextEvent).toEqual({ label: "一次面接", date: "2030-02-01T01:00:00+00:00" });

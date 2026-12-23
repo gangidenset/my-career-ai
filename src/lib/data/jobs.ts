@@ -122,7 +122,7 @@ export async function listApplications(supabase: AppSupabaseClient, now = new Da
 
 export type ApplicationHistoryItem = { id: string; action: string; summary: string; createdAt: string };
 
-export type ScheduledInterview = InterviewSchedule & { past: boolean };
+export type ScheduledInterview = InterviewSchedule & { past: boolean; result: InterviewRow["result"]; prepared: boolean };
 
 export type ApplicationDetail = Application & {
   interviews: ScheduledInterview[];
@@ -179,7 +179,12 @@ export async function getApplicationDetail(
     ...app,
     interviews: (interviews.data ?? []).map((row) => {
       const interview = toInterview(row);
-      return { ...interview, past: interview.scheduledAt !== null && new Date(interview.scheduledAt) < now };
+      return {
+        ...interview,
+        past: interview.scheduledAt !== null && new Date(interview.scheduledAt) < now,
+        result: row.result,
+        prepared: Array.isArray(row.questions) && row.questions.length > 0,
+      };
     }),
     jobAnalysis:
       jobAnalysis.data && storedAnalysis ? { id: jobAnalysis.data.id, createdAt: jobAnalysis.data.created_at, stored: storedAnalysis } : null,

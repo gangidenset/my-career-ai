@@ -152,9 +152,10 @@ describe("入力検証", () => {
     expect(localDateTimeToIso("2026-13-40T99:00")).toBeNull();
     expect(updateStatusSchema.safeParse({ id: crypto.randomUUID(), status: "applied", responseDeadline: "x" }).success).toBe(false);
   });
-  it("面接予定は日時が必須", () => {
+  it("面接予定：日時は未定でもよいが、形式は検証する", () => {
     const id = crypto.randomUUID();
-    expect(interviewScheduleSchema.safeParse({ applicationId: id, stage: "first", scheduledAt: "" }).success).toBe(false);
+    expect(interviewScheduleSchema.parse({ applicationId: id, stage: "first", scheduledAt: "" }).scheduledAt).toBeNull();
+    expect(interviewScheduleSchema.safeParse({ applicationId: id, stage: "first", scheduledAt: "明日" }).success).toBe(false);
     expect(interviewScheduleSchema.safeParse({ applicationId: id, stage: "first", scheduledAt: "2026-12-24T10:00" }).success).toBe(true);
     expect(interviewScheduleSchema.safeParse({ applicationId: id, stage: "boss", scheduledAt: "2026-12-24T10:00" }).success).toBe(false);
   });

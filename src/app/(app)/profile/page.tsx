@@ -3,6 +3,8 @@ import { BriefcaseBusiness, GraduationCap, Info } from "lucide-react";
 import { PageHeader } from "@/components/common/page-header";
 import { SampleDataNotice } from "@/components/common/sample-data-notice";
 import { DocumentList } from "@/components/profile/document-list";
+import { DraftList, NewDraftButton } from "@/components/writing/draft-list";
+import { listDrafts } from "@/lib/data/writing";
 import { DocumentUploader } from "@/components/profile/document-uploader";
 import {
   BasicInfoDialog,
@@ -94,10 +96,13 @@ function CareerList({ items, editable }: { items: CareerHistory[]; editable: boo
   );
 }
 
-export default async function ProfilePage() {
+export default async function ProfilePage({ searchParams }: PageProps<"/profile">) {
+  const { tab } = await searchParams;
   const ctx = await getAuthContext();
   const editable = ctx.mode === "authenticated";
-  const data: ProfileBundle = editable ? await getProfileBundle(ctx.supabase) : SAMPLE_PROFILE_BUNDLE;
+  const [data, drafts] = editable
+    ? await Promise.all([getProfileBundle(ctx.supabase), listDrafts(ctx.supabase)])
+    : [SAMPLE_PROFILE_BUNDLE as ProfileBundle, []];
   const aiEnabled = isAiConfigured();
 
   const p = data.profile;
@@ -121,7 +126,7 @@ export default async function ProfilePage() {
         </p>
       ) : null}
 
-      <Tabs defaultValue="basic">
+      <Tabs defaultValue={tab === "documents" ? "documents" : "basic"}>
         <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <TabsList>
             <TabsTrigger value="basic">基本情報</TabsTrigger>
@@ -297,6 +302,19 @@ export default async function ProfilePage() {
         </TabsContent>
 
         <TabsContent value="documents" className="space-y-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>作成した書類</CardTitle>
+              <CardDescription>自己PR・志望動機・職務経歴書などをAIと作成し、版ごとに保存します。最終版の確定はご自身で行います。</CardDescription>
+              <CardAction>
+                <NewDraftButton enabled={editable} />
+              </CardAction>
+            </CardHeader>
+            <CardContent>
+              <DraftList drafts={drafts} empty={editable ? "まだ作成した書類はありません" : "デモモードでは書類を作成できません"} />
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader>
               <CardTitle>書類のアップロード</CardTitle>

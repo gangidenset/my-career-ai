@@ -139,7 +139,7 @@ export const INTERVIEW_FORMATS = [
 export const interviewScheduleSchema = z.object({
   applicationId: idSchema,
   stage: z.enum(["casual", "first", "second", "final", "other"], { message: "面接の種類を選択してください" }),
-  scheduledAt: localDateTime.refine((v) => v !== null, { message: "日時を入力してください" }),
+  scheduledAt: localDateTime, // 未定でも登録できる（面接対策を先に始められるように）
   format: z.preprocess(emptyToNull, z.enum(["online", "onsite", "phone"]).nullable()),
   locationOrUrl: optionalText(500),
 });

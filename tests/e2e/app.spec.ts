@@ -98,6 +98,20 @@ test.describe("求人・企業管理", () => {
     await expect(page.getByRole("button", { name: "検索用のプロンプトを作成" })).toBeDisabled();
   });
 
+  test("書類・面接対策：デモモードでは作成できない", async ({ page }) => {
+    await page.goto("/jobs/app-1");
+    await page.getByRole("tab", { name: "書類" }).click();
+    await expect(page.getByRole("button", { name: "書類を作成" })).toBeDisabled();
+    await page.goto("/profile?tab=documents");
+    await expect(page.getByText("作成した書類")).toBeVisible();
+    await expect(page.getByRole("button", { name: "書類を作成" })).toBeDisabled();
+    await page.goto("/profile/writing/new");
+    await expect(page.getByText("デモモードでは書類を作成できません")).toBeVisible();
+    for (const path of ["/profile/writing/00000000-0000-4000-8000-000000000000", "/jobs/app-1/interviews/00000000-0000-4000-8000-000000000000"]) {
+      expect((await page.goto(path))?.status()).toBe(404);
+    }
+  });
+
   test("存在しない企業は404", async ({ page }) => {
     const res = await page.goto("/jobs/does-not-exist");
     expect(res?.status()).toBe(404);

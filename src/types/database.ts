@@ -214,6 +214,25 @@ export type InterviewRow = {
   updated_at: string;
 };
 
+export type DocType = "resume" | "cv" | "self_pr" | "motivation" | "interview_answer" | "other";
+
+export type DocumentVersionRow = {
+  id: string;
+  user_id: string;
+  group_id: string;
+  document_id: string | null;
+  application_id: string | null;
+  doc_type: DocType;
+  title: string | null;
+  version: number;
+  content: string;
+  change_note: string | null;
+  created_by: "user" | "ai";
+  is_final: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -232,6 +251,7 @@ export type Database = {
       job_postings: Table<JobPostingRow, "title">;
       applications: Table<ApplicationRow, "company_id">;
       interviews: Table<InterviewRow, "application_id" | "stage">;
+      document_versions: Table<DocumentVersionRow, "doc_type" | "content">;
     };
     Views: { [_ in never]: never };
     Functions: { [_ in never]: never };

@@ -74,6 +74,7 @@ beforeAll(async () => {
   await db.exec(readFileSync("supabase/migrations/20261223000200_document_parsing.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20261223000300_agent_memory.sql", "utf8"));
   await db.exec(readFileSync("supabase/migrations/20261223000400_jobs.sql", "utf8"));
+  await db.exec(readFileSync("supabase/migrations/20261223000500_writing_interviews.sql", "utf8"));
   await db.exec(GRANTS);
   await db.exec(`insert into auth.users (id) values ('${USER_A}'), ('${USER_B}');`);
 });
@@ -274,5 +275,51 @@ describe("Phase 4：求人・企業管理", () => {
     await expect(
       asUser(USER_A, () => db.exec(`insert into public.job_postings (title, salary_min, salary_max) values ('X', 800, 600);`)),
     ).rejects.toThrow(/job_postings_salary_range/);
+  });
+});
+
+describe("Phase 5：書類・面接対策", () => {
+  it("書類の版：同じ版番号は1つ・最終確定は1つの書類につき1つ", async () => {
+    const group = "11111111-1111-4111-8111-111111111111";
+    await asUser(USER_A, () =>
+      db.exec(`insert into public.document_versions (group_id, doc_type, version, content) values
+        ('${group}', 'self_pr', 1, '初版'), ('${group}', 'self_pr', 2, '改善版');`),
+    );
+    await expect(
+      asUser(USER_A, () => db.exec(`insert into public.document_versions (group_id, doc_type, version, content) values ('${group}', 'self_pr', 2, '重複');`)),
+    ).rejects.toThrow(/document_versions_group_version/);
+    await asUser(USER_A, () => db.exec(`update public.document_versions set is_final = true where group_id = '${group}' and version = 1;`));
+    await expect(
+      asUser(USER_A, () => db.exec(`update public.document_versions set is_final = true where group_id = '${group}' and version = 2;`)),
+    ).rejects.toThrow(/document_versions_one_final/);
+  });
+
+  it("書類の版は同じユーザー・同じ種類でまとめる（他人の書類に版を追加できない）", async () => {
+    const group = "22222222-2222-4222-8222-222222222222";
+    await asUser(USER_A, () => db.exec(`insert into public.document_versions (group_id, doc_type, version, content) values ('${group}', 'cv', 1, 'A');`));
+    await expect(
+      asUser(USER_B, () => db.exec(`insert into public.document_versions (group_id, doc_type, version, content) values ('${group}', 'cv', 2, 'B');`)),
+    ).rejects.toThrow(/does not match its group/);
+    await expect(
+      asUser(USER_A, () => db.exec(`insert into public.document_versions (group_id, doc_type, version, content) values ('${group}', 'self_pr', 2, 'A');`)),
+    ).rejects.toThrow(/does not match its group/);
+    await expect(
+      asUser(USER_A, () => db.exec(`insert into public.document_versions (doc_type, content) values ('cv', '');`)),
+    ).rejects.toThrow(/document_versions_content_length/);
+  });
+
+  it("面接の質問・回答は配列のみ", async () => {
+    await expect(
+      asUser(USER_A, () => db.exec(`update public.interviews set questions = '{}'::jsonb;`)),
+    ).resolves.not.toThrow(); // 対象行なし
+    const app = await asUser(USER_A, () =>
+      db.query<{ id: string }>(
+        `with c as (insert into public.companies (name) values ('面接社') returning id)
+         insert into public.applications (company_id) select id from c returning id`,
+      ),
+    );
+    await expect(
+      asUser(USER_A, () => db.exec(`insert into public.interviews (application_id, stage, questions) values ('${app.rows[0].id}', 'first', '{"a":1}');`)),
+    ).rejects.toThrow(/interviews_questions_array/);
   });
 });

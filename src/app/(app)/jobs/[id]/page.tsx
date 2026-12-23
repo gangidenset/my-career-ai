@@ -14,7 +14,9 @@ import {
   MemoForm,
   StatusForm,
 } from "@/components/jobs/application-forms";
+import { InterviewAnalysisHistory } from "@/components/interviews/analysis-history";
 import { MatchScore } from "@/components/jobs/match-score";
+import { DraftList, NewDraftButton } from "@/components/writing/draft-list";
 import { StatusBadge } from "@/components/jobs/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,7 +24,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getAuthContext } from "@/lib/auth";
 import { APPLICATION_STATUSES } from "@/lib/constants/application-status";
-import { type ApplicationDetail, getApplicationDetail } from "@/lib/data/jobs";
+import { type InterviewAnalysisItem, listInterviewAnalyses } from "@/lib/data/interviews";
+import { type ApplicationDetail, getApplicationDetail, interviewStageLabel } from "@/lib/data/jobs";
+import { type DraftSummary, listDrafts } from "@/lib/data/writing";
 import { formatDate, formatDateTime, formatSalaryRange } from "@/lib/format";
 import { getSampleApplication } from "@/lib/sample-data";
 import { idSchema } from "@/lib/validation/profile";
@@ -30,16 +34,28 @@ import { isHttpUrl, isoToLocalDateTime } from "@/lib/validation/jobs";
 import { cn } from "@/lib/utils";
 
 /** ログイン時は実データ、デモモードはサンプルを返す */
-async function loadDetail(id: string): Promise<{ app: ApplicationDetail; editable: boolean } | null> {
+type Detail = { app: ApplicationDetail; editable: boolean; drafts: DraftSummary[]; interviewAnalyses: InterviewAnalysisItem[] };
+
+async function loadDetail(id: string): Promise<Detail | null> {
   const ctx = await getAuthContext();
   if (ctx.mode === "authenticated") {
     if (!idSchema.safeParse(id).success) return null;
     const app = await getApplicationDetail(ctx.supabase, id);
-    return app ? { app, editable: true } : null;
+    if (!app) return null;
+    const [drafts, interviewAnalyses] = await Promise.all([
+      listDrafts(ctx.supabase, { applicationId: id }),
+      listInterviewAnalyses(ctx.supabase, id),
+    ]);
+    return { app, editable: true, drafts, interviewAnalyses };
   }
   const sample = getSampleApplication(id);
   if (!sample) return null;
-  return { app: { ...sample, interviews: [], jobAnalysis: null, companyResearch: null, history: [] }, editable: false };
+  return {
+    app: { ...sample, interviews: [], jobAnalysis: null, companyResearch: null, history: [] },
+    editable: false,
+    drafts: [],
+    interviewAnalyses: [],
+  };
 }
 
 export async function generateMetadata({ params }: PageProps<"/jobs/[id]">): Promise<Metadata> {
@@ -83,7 +99,8 @@ export default async function JobDetailPage({ params }: PageProps<"/jobs/[id]">)
   const { id } = await params;
   const detail = await loadDetail(id);
   if (!detail) notFound();
-  const { app, editable } = detail;
+  const { app, editable, drafts, interviewAnalyses } = detail;
+  const stageLabels = Object.fromEntries(app.interviews.map((i) => [i.id, interviewStageLabel(i.stage)]));
   const posting = app.posting;
 
   // 選考の進み具合（終了ステータスは除く）
@@ -178,6 +195,7 @@ export default async function JobDetailPage({ params }: PageProps<"/jobs/[id]">)
             <TabsTrigger value="posting">求人情報</TabsTrigger>
             <TabsTrigger value="company">企業研究</TabsTrigger>
             <TabsTrigger value="analysis">AI分析</TabsTrigger>
+            <TabsTrigger value="documents">書類</TabsTrigger>
             <TabsTrigger value="interviews">面接・履歴</TabsTrigger>
             <TabsTrigger value="memo">メモ</TabsTrigger>
           </TabsList>
@@ -271,20 +289,45 @@ export default async function JobDetailPage({ params }: PageProps<"/jobs/[id]">)
           </Card>
         </TabsContent>
 
+        <TabsContent value="documents">
+          <Card>
+            <CardHeader className="flex flex-row items-start justify-between gap-3">
+              <div className="space-y-1.5">
+                <CardTitle>この応募先の書類</CardTitle>
+                <CardDescription>志望動機や、この企業向けの自己PR・職務経歴書を作成します</CardDescription>
+              </div>
+              <NewDraftButton enabled={editable} query={`?type=motivation&application=${app.id}`} />
+            </CardHeader>
+            <CardContent>
+              <DraftList drafts={drafts} showCompany={false} empty={editable ? "まだ書類はありません" : "デモモードでは書類を作成できません"} />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
         <TabsContent value="interviews">
           <div className="space-y-6">
             <Card>
               <CardHeader className="flex flex-row items-start justify-between gap-3">
                 <div className="space-y-1.5">
-                  <CardTitle>面接予定</CardTitle>
-                  <CardDescription>質問・回答・振り返りの記録はPhase 5で実装予定です</CardDescription>
+                  <CardTitle>面接</CardTitle>
+                  <CardDescription>「対策・記録」から想定質問・模擬面接・面接後の振り返りができます</CardDescription>
                 </div>
                 {editable ? <AddInterviewDialog applicationId={app.id} /> : null}
               </CardHeader>
               <CardContent>
-                <InterviewList interviews={app.interviews} editable={editable} />
+                <InterviewList interviews={app.interviews} editable={editable} applicationId={app.id} />
               </CardContent>
             </Card>
+            {editable ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>面接対策の履歴</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <InterviewAnalysisHistory items={interviewAnalyses} stageLabels={stageLabels} />
+                </CardContent>
+              </Card>
+            ) : null}
             <Card>
               <CardHeader>
                 <CardTitle>応募履歴</CardTitle>

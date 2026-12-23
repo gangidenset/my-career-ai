@@ -5,11 +5,10 @@ import { z } from "zod";
 import { getWritableContext } from "@/lib/action-context";
 import { type ActionResult, toFieldErrors } from "@/lib/action-result";
 import { MAX_PASTE_LENGTH, parsePastedJson } from "@/lib/ai/prompt-export";
-import { buildAgentContext, formatProfileContext } from "@/lib/agent/context";
-import type { AppSupabaseClient } from "@/lib/auth";
+import { formatProfileContext } from "@/lib/agent/context";
+import { profileContextWithAnalysis } from "@/lib/agent/profile-context";
 import { getStatusMeta } from "@/lib/constants/application-status";
 import { logActivity } from "@/lib/data/activity";
-import { listCareerAnalyses } from "@/lib/data/agent";
 import { getApplicationDetail, interviewStageLabel, listApplications } from "@/lib/data/jobs";
 import { getProfileBundle } from "@/lib/data/profile";
 import {
@@ -411,19 +410,6 @@ export async function registerSearchResults(items: unknown): Promise<ActionResul
 }
 
 // ---------------------------------------------------------------- 求人分析・企業研究
-
-async function profileContextWithAnalysis(supabase: AppSupabaseClient): Promise<string> {
-  const [bundle, analyses] = await Promise.all([getProfileBundle(supabase), listCareerAnalyses(supabase, 1)]);
-  const latest = analyses[0];
-  return buildAgentContext({
-    bundle,
-    analysis: latest
-      ? { createdAt: latest.createdAt, result: latest.analysis.result, userRating: latest.userRating, userFeedback: latest.userFeedback }
-      : null,
-    pastConversations: [],
-    currentSummary: null,
-  });
-}
 
 /** 求人分析（経歴とのマッチング）のプロンプト */
 export async function getJobAnalysisPrompt(applicationId: string): Promise<ActionResult<{ prompt: string }>> {

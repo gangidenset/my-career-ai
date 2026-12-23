@@ -8,7 +8,7 @@ import { logActivity } from "@/lib/data/activity";
 import { getConversation, listCareerAnalyses, listConversations } from "@/lib/data/agent";
 import { listApplications } from "@/lib/data/jobs";
 import { getProfileBundle } from "@/lib/data/profile";
-import { formatApplicationsContext } from "@/lib/jobs/prompts";
+import { formatApplicationsContext, formatInterviewNotes } from "@/lib/jobs/prompts";
 import type { Conversation } from "@/types/domain";
 
 /**
@@ -95,12 +95,26 @@ export async function buildChatInputs(
   conversation: Conversation | null,
   message: string,
 ): Promise<{ context: string; history: HistoryMessage[] }> {
-  const [bundle, analyses, conversations, applications] = await Promise.all([
+  const [bundle, analyses, conversations, applications, interviewNotes] = await Promise.all([
     getProfileBundle(supabase),
     listCareerAnalyses(supabase, 1),
     listConversations(supabase, 50),
     listApplications(supabase),
+    supabase
+      .from("ai_analysis")
+      .select("application_id, title, summary, created_at")
+      .eq("analysis_type", "interview")
+      .neq("title", "想定質問")
+      .order("created_at", { ascending: false })
+      .limit(5),
   ]);
+  const companyOf = new Map(applications.map((a) => [a.id, a.company.name]));
+  const notes = (interviewNotes.data ?? []).map((n) => ({
+    companyName: (n.application_id && companyOf.get(n.application_id)) || "応募先",
+    title: n.title ?? "面接対策",
+    summary: n.summary ?? "",
+    createdAt: n.created_at,
+  }));
   const candidates: (PastConversation & { text: string })[] = conversations
     .filter((c) => c.id !== conversation?.id && c.summary)
     .map((c) => ({ id: c.id, title: c.title, summary: c.summary!, updatedAt: c.updatedAt, text: `${c.title ?? ""} ${c.summary}` }));
@@ -116,7 +130,7 @@ export async function buildChatInputs(
       : null,
     pastConversations,
     currentSummary: truncated ? (conversation?.summary ?? null) : null,
-    jobs: formatApplicationsContext(applications),
+    jobs: [formatApplicationsContext(applications), formatInterviewNotes(notes)].filter(Boolean).join("\n\n"),
   });
   return { context, history: buildMessageHistory(allMessages, HISTORY_WINDOW) };
 }

@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarPlus, LoaderCircle, Pencil, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { CalendarPlus, ChevronRight, LoaderCircle, Pencil, Sparkles } from "lucide-react";
 import {
   addInterview,
   deleteApplication,
@@ -174,8 +175,8 @@ export function AddInterviewDialog({ applicationId }: { applicationId: string })
                 ))}
               </NativeSelect>
             </FormField>
-            <FormField id="scheduledAt" label="日時" required error={e.scheduledAt}>
-              <Input id="scheduledAt" name="scheduledAt" type="datetime-local" required {...errorProps("scheduledAt", e.scheduledAt)} />
+            <FormField id="scheduledAt" label="日時" hint="未定なら空欄（面接対策を先に始められます）" error={e.scheduledAt}>
+              <Input id="scheduledAt" name="scheduledAt" type="datetime-local" {...errorProps("scheduledAt", e.scheduledAt)} />
             </FormField>
             <FormField id="format" label="形式" error={e.format}>
               <NativeSelect id="format" name="format" defaultValue="" className="w-full" {...errorProps("format", e.format)}>
@@ -197,7 +198,9 @@ export function AddInterviewDialog({ applicationId }: { applicationId: string })
   );
 }
 
-export function InterviewList({ interviews, editable }: { interviews: ScheduledInterview[]; editable: boolean }) {
+const RESULT_LABEL = { passed: "通過", failed: "見送り", pending: null } as const;
+
+export function InterviewList({ interviews, editable, applicationId }: { interviews: ScheduledInterview[]; editable: boolean; applicationId: string }) {
   if (interviews.length === 0) return <p className="text-sm text-muted-foreground">面接予定はまだありません</p>;
   return (
     <ul className="divide-y" data-testid="interview-list">
@@ -208,7 +211,12 @@ export function InterviewList({ interviews, editable }: { interviews: ScheduledI
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">
                 {stage}
-                {i.past ? <span className="ml-2 text-xs font-normal text-muted-foreground">実施済み</span> : null}
+                {i.result && RESULT_LABEL[i.result] ? (
+                  <span className="ml-2 text-xs font-normal text-primary">{RESULT_LABEL[i.result]}</span>
+                ) : i.past ? (
+                  <span className="ml-2 text-xs font-normal text-muted-foreground">実施済み</span>
+                ) : null}
+                {i.prepared ? <span className="ml-2 text-xs font-normal text-muted-foreground">想定質問あり</span> : null}
               </p>
               <p className="text-xs text-muted-foreground">
                 {i.scheduledAt ? formatDateTime(i.scheduledAt) : "日時未定"}
@@ -216,6 +224,13 @@ export function InterviewList({ interviews, editable }: { interviews: ScheduledI
                 {i.locationOrUrl ? ` ・ ${i.locationOrUrl}` : ""}
               </p>
             </div>
+            {editable ? (
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/jobs/${applicationId}/interviews/${i.id}`}>
+                  対策・記録 <ChevronRight />
+                </Link>
+              </Button>
+            ) : null}
             {editable ? (
               <ConfirmDelete label="面接予定" description={`${stage}の予定を削除します。`} onConfirm={() => deleteInterview(i.id)} />
             ) : null}
