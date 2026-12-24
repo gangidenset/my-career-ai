@@ -90,18 +90,40 @@ http://localhost:3000 を開きます。
 
 ## Supabase のセットアップ
 
-1. [Supabase](https://supabase.com) でプロジェクトを作成
-2. **SQL Editor** で以下を順に実行（または Supabase CLI で `supabase db push`）
-   - `supabase/migrations/20261223000000_initial_schema.sql`（テーブル・RLS）
-   - `supabase/migrations/20261223000100_storage.sql`（非公開バケット `documents`）
-   - `supabase/migrations/20261223000200_document_parsing.sql`（書類のテキスト抽出・AI解析の状態管理）
-   - `supabase/migrations/20261223000300_agent_memory.sql`（AI相談の要約＝長期記憶の管理）
+1. [Supabase](https://supabase.com) でプロジェクトを作成（リージョンは Northeast Asia (Tokyo) 推奨。Database Password は控えておく）
+2. **SQL Editor** で以下を**この順番で**1ファイルずつ実行（または Supabase CLI で `supabase db push`）
+   1. `supabase/migrations/20261223000000_initial_schema.sql`（テーブル・RLS）
+   2. `supabase/migrations/20261223000100_storage.sql`（非公開バケット `documents`）
+   3. `supabase/migrations/20261223000200_document_parsing.sql`（書類のテキスト抽出・AI解析の状態管理）
+   4. `supabase/migrations/20261223000300_agent_memory.sql`（AI相談の要約＝長期記憶の管理）
+   5. `supabase/migrations/20261223000400_jobs.sql`（求人・企業管理：他ユーザーのデータとの紐づけ防止）
+   6. `supabase/migrations/20261223000500_writing_interviews.sql`（書類の版・面接対策）
+   7. `supabase/migrations/20261223000600_activity.sql`（タスク・活動履歴）
 3. **Authentication > Sign In / Providers**
    - Email プロバイダを有効化
    - **「Allow new users to sign up」をオフ**（本人以外の新規登録を防ぐ）
-4. **Authentication > Users > Add user** で本人のアカウントを作成（パスワード設定）
-5. Project Settings > API の URL と Publishable key を `.env.local` に設定し、`ALLOWED_EMAILS` に本人のアドレスを設定
-6. `npm run dev` → `/login` でログイン
+4. **Authentication > Users > Add user > Create new user** で本人のアカウントを作成（メールアドレスとパスワード、「Auto Confirm User」にチェック）
+5. **Project Settings > API Keys**（または Data API）で Project URL と Publishable key（`sb_publishable_...`）を確認
+   - `service_role` / secret key は使いません（どこにも設定しないでください）
+6. PCで動かす場合：`.env.local` に URL・Publishable key・`ALLOWED_EMAILS`（本人のアドレス）を設定して `npm run dev` → `/login` でログイン
+
+## Vercel へのデプロイ（スマホ・PCから使う）
+
+1. [Vercel](https://vercel.com) に GitHub アカウントでログインし、**Add New > Project** でこのリポジトリを Import
+   - Framework Preset は Next.js（自動判定）。ビルド設定は変更不要
+   - Production Branch は GitHub のデフォルトブランチ（現在は `claude/modest-euler-x2czbp`）
+2. **Environment Variables** に次の3つを設定してから Deploy
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+   - `ALLOWED_EMAILS`（本人のアドレスのみ）
+   - `ANTHROPIC_API_KEY` は設定しない（標準のプロンプト貼り付け方式で使う）
+3. 発行された `https://〜.vercel.app` をスマホ・PCのブラウザで開いてログイン
+   - スマホではブラウザの「ホーム画面に追加」でアプリのように起動できます
+   - 同じアカウントでログインすれば、スマホとPCで同じデータを表示・編集できます
+4. 以降はブランチに push するたびに自動で再デプロイされます
+   - 環境変数を変更したときは **Deployments > Redeploy** が必要です
+
+> Supabase の無料プランは、一定期間アクセスがないとプロジェクトが一時停止されます。停止した場合はダッシュボードから再開してください。
 
 ## データベース
 
