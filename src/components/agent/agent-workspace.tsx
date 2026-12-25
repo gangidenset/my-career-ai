@@ -165,7 +165,7 @@ export function AgentWorkspace({ enabled, channel, disabledReason, conversation 
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {/* 相談モード */}
-      <div role="radiogroup" aria-label="相談モード" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      <div role="radiogroup" aria-label="相談モード" className="scrollbar-none -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <div className="flex gap-2">
           {AGENT_MODES.map((m) => {
             const Icon = m.icon;

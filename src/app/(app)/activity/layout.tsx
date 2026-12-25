@@ -4,7 +4,7 @@ import { ActivityNav } from "@/components/activity/activity-nav";
 export default function ActivityLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="space-y-6">
-      <div className="overflow-x-auto">
+      <div className="scrollbar-none overflow-x-auto">
         <ActivityNav />
       </div>
       {children}

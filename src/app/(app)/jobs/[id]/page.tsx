@@ -167,7 +167,7 @@ export default async function JobDetailPage({ params }: PageProps<"/jobs/[id]">)
           {closedLabel ? <CardDescription>この応募は「{closedLabel}」で終了しています</CardDescription> : null}
         </CardHeader>
         <CardContent className="space-y-5">
-          <ol className="flex gap-1 overflow-x-auto pb-1">
+          <ol className="scrollbar-none flex gap-1 overflow-x-auto pb-1">
             {flow.map((s, i) => (
               <li key={s.value} className="min-w-20 flex-1">
                 <div className={cn("h-1.5 rounded-full", i <= currentIndex ? "bg-primary" : "bg-muted")} />
@@ -190,7 +190,7 @@ export default async function JobDetailPage({ params }: PageProps<"/jobs/[id]">)
       </Card>
 
       <Tabs defaultValue="posting">
-        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div className="scrollbar-none -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <TabsList>
             <TabsTrigger value="posting">求人情報</TabsTrigger>
             <TabsTrigger value="company">企業研究</TabsTrigger>

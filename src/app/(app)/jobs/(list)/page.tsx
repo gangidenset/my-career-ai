@@ -74,7 +74,7 @@ export default async function JobsPage({ searchParams }: PageProps<"/jobs">) {
       />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <nav aria-label="選考段階で絞り込み" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <nav aria-label="選考段階で絞り込み" className="scrollbar-none -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <ul className="flex gap-2">
             {filters.map((f) => {
               const active = f.value === stage;

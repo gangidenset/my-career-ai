@@ -127,7 +127,7 @@ export default async function ProfilePage({ searchParams }: PageProps<"/profile"
       ) : null}
 
       <Tabs defaultValue={tab === "documents" ? "documents" : "basic"}>
-        <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <div className="scrollbar-none -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <TabsList>
             <TabsTrigger value="basic">基本情報</TabsTrigger>
             <TabsTrigger value="career">職歴・学歴</TabsTrigger>
