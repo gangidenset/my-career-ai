@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isSupabaseConfigured, publicEnv } from "@/lib/env";
+import { isEmailAllowed, isSupabaseConfigured, parseAllowedEmails, publicEnv } from "@/lib/env";
 
 /** ログインなしでアクセスできるパス */
 export const PUBLIC_PATHS = ["/login"] as const;
@@ -62,10 +62,22 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (isLoggedIn && pathname === "/login") {
-    const url = request.nextUrl.clone();
-    url.pathname = "/";
-    url.search = "";
-    return NextResponse.redirect(url);
+    // ログイン画面では、Supabase Auth に問い合わせて本当に有効なログインかを確認する。
+    // 別の端末でログアウトした後などは、署名は正しくても無効なログイン情報が残ることがあり、
+    // 見た目だけで判定すると「ログイン画面 ⇄ ホーム」を繰り返して開けなくなるため。
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    const allowed = parseAllowedEmails(process.env.ALLOWED_EMAILS);
+    if (user && isEmailAllowed(user.email, allowed)) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+    // 無効・許可外のログイン情報はこの端末から消して、ログイン画面を表示する
+    await supabase.auth.signOut({ scope: "local" });
+    return response;
   }
 
   return response;
