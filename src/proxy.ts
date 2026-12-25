@@ -8,6 +8,7 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // 静的ファイル・画像を除くすべてのパスで実行
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    // manifest.webmanifest はログイン前（ホーム画面への追加時）にも読み込まれるため除く
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

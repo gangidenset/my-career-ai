@@ -18,6 +18,8 @@ export const metadata: Metadata = {
   description: "自分専用のAI転職エージェント",
   // 個人情報を扱う個人用アプリのため、検索エンジンにインデックスさせない
   robots: { index: false, follow: false },
+  // iPhone の「ホーム画面に追加」で表示する名前
+  appleWebApp: { title: "My Career AI", capable: true, statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {

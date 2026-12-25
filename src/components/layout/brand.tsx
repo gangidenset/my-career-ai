@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
+import Image from "next/image";
 import { cn } from "@/lib/utils";
 
 export function Brand({ className }: { className?: string }) {
@@ -8,9 +8,7 @@ export function Brand({ className }: { className?: string }) {
       href="/"
       className={cn("flex items-center gap-2.5 font-semibold text-navy", className)}
     >
-      <span className="flex size-8 items-center justify-center rounded-lg bg-navy text-navy-foreground">
-        <Sparkles className="size-4" aria-hidden />
-      </span>
+      <Image src="/icons/logo-64.png" alt="" width={32} height={32} className="size-8 shrink-0" priority />
       <span className="tracking-tight">My Career AI</span>
     </Link>
   );
