@@ -1,4 +1,5 @@
-import { LogOut } from "lucide-react";
+import Link from "next/link";
+import { LogOut, Settings } from "lucide-react";
 import { signOut } from "@/app/login/actions";
 import { Brand } from "@/components/layout/brand";
 import { Badge } from "@/components/ui/badge";
@@ -12,11 +13,18 @@ export function MobileHeader({ mode }: { mode: "demo" | "authenticated" }) {
       {mode === "demo" ? (
         <Badge variant="secondary">デモモード</Badge>
       ) : (
-        <form action={signOut}>
-          <Button variant="ghost" size="icon-sm" type="submit" aria-label="ログアウト">
-            <LogOut />
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="icon-sm" asChild>
+            <Link href="/settings" aria-label="データ管理">
+              <Settings />
+            </Link>
           </Button>
-        </form>
+          <form action={signOut}>
+            <Button variant="ghost" size="icon-sm" type="submit" aria-label="ログアウト">
+              <LogOut />
+            </Button>
+          </form>
+        </div>
       )}
     </header>
   );

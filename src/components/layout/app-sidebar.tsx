@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { LogOut, Settings } from "lucide-react";
 import { signOut } from "@/app/login/actions";
 import { Brand } from "@/components/layout/brand";
 import { isNavActive, NAV_ITEMS } from "@/components/layout/nav-items";
@@ -74,11 +74,18 @@ export function AppSidebar({ mode, email }: Props) {
             <p className="truncate text-xs text-muted-foreground" title={email ?? ""}>
               {email}
             </p>
-            <form action={signOut}>
-              <Button variant="ghost" size="icon-sm" type="submit" aria-label="ログアウト">
-                <LogOut />
+            <div className="flex shrink-0 items-center">
+              <Button variant="ghost" size="icon-sm" asChild>
+                <Link href="/settings" aria-label="データ管理" title="データ管理">
+                  <Settings />
+                </Link>
               </Button>
-            </form>
+              <form action={signOut}>
+                <Button variant="ghost" size="icon-sm" type="submit" aria-label="ログアウト">
+                  <LogOut />
+                </Button>
+              </form>
+            </div>
           </div>
         )}
       </div>

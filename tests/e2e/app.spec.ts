@@ -10,6 +10,7 @@ const PAGES = [
   { path: "/activity/tasks", heading: "タスク" },
   { path: "/activity/schedule", heading: "スケジュール" },
   { path: "/activity/report", heading: "活動レポート" },
+  { path: "/settings", heading: "データ管理" },
 ];
 
 test.describe("基本画面", () => {
@@ -217,6 +218,18 @@ test.describe("プロフィール・書類（デモモード）", () => {
     expect(download.status()).toBe(404);
     const review = await page.goto(`/profile/documents/${id}/review`);
     expect(review?.status()).toBe(404);
+  });
+});
+
+test.describe("データ管理（デモモード）", () => {
+  test("エクスポート・一括削除は無効で、エクスポートURLも使えない", async ({ page, request }) => {
+    await page.goto("/settings");
+    await expect(page.getByRole("button", { name: "エクスポート（JSON）" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "すべてのデータを削除" })).toBeDisabled();
+    await expect(page.getByText("バックアップについて", { exact: true })).toBeVisible();
+    await expect(page.getByText("利用料金について", { exact: true })).toBeVisible();
+    const res = await request.get("/settings/export");
+    expect(res.status()).toBe(404);
   });
 });
 
